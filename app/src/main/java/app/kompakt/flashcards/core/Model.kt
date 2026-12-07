@@ -43,6 +43,7 @@ data class LibraryData(
     val cards: List<Card> = emptyList(),
     val newStudyDay: Long = Long.MIN_VALUE,
     val newCardsStudied: Int = 0,
+    val newCardsStudiedByDeck: Map<String, Int> = emptyMap(),
 )
 
 data class DeckCounts(val total: Int = 0, val due: Int = 0, val new: Int = 0) {

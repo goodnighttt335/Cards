@@ -173,17 +173,18 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
             revealed = false
             return
         }
+        val repeat = rating == Rating.AGAIN || rating == Rating.HARD
         record(
             Step(
                 cardId = card.id,
                 queueBefore = queue,
                 undoReview = before,
                 ratedDay = day.takeIf { before != null },
-                counted = rating != Rating.AGAIN,
+                counted = !repeat,
             ),
         )
-        queue = if (rating == Rating.AGAIN) queue.drop(1) + card.id else queue.drop(1)
-        if (rating != Rating.AGAIN) studied++
+        queue = if (repeat) queue.drop(1) + card.id else queue.drop(1)
+        if (!repeat) studied++
         revealed = false
     }
 
@@ -310,7 +311,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                 data = data,
                 route = route,
                 studied = studied,
-                dailyNewLimit = settings.dailyNewLimit,
+                dailyNewLimitFor = settings::dailyNewLimitFor,
                 onMore = {
                     queue = buildQueue(store.data.value, route, settingsStore.settings.value)
                     studied = 0
@@ -563,7 +564,7 @@ private fun buildQueue(data: LibraryData, route: Route.Study, settings: AppSetti
         route.cardIds != null -> route.cardIds.filter { id -> data.cards.any { it.id == id } }
         route.practice -> data.cards.filter { it.deckId in route.deckIds }.map { it.id }
         else -> return data.studyQueue(
-            route.deckIds, now, data.sessionNewLimit(settings.dailyNewLimit, studyDay(now)),
+            route.deckIds, now, data.sessionNewLimit(studyDay(now), route.deckIds, settings::dailyNewLimitFor),
             settings.shuffle, filters = route.filters,
         ).map { it.id }
     }
@@ -688,24 +689,25 @@ private fun Finished(
     data: LibraryData,
     route: Route.Study,
     studied: Int,
-    dailyNewLimit: Int,
+    dailyNewLimitFor: (String) -> Int,
     onMore: () -> Unit,
     onDone: () -> Unit,
 ) {
     val now = rememberStudyTime()
     val day = studyDay(now)
     val remaining = remember(data, now) { data.counts(route.deckIds, route.filters, now) }
-    val newRemaining = data.remainingNewCards(dailyNewLimit, day)
-    val sessionNew = data.sessionNewLimit(dailyNewLimit, day)
+    val newRemaining = data.remainingNewCards(day, route.deckIds, dailyNewLimitFor)
+    val sessionNew = data.sessionNewLimit(day, route.deckIds, dailyNewLimitFor)
     val moreCount = studyCount(remaining, sessionNew)
     val moreAvailable = !route.practice && moreCount > 0
-    val goalReached = !route.practice && dailyNewLimit > 0 && newRemaining == 0
+    val targetTotal = route.deckIds.sumOf(dailyNewLimitFor)
+    val goalReached = !route.practice && targetTotal > 0 && newRemaining == 0
     val next = remember(data) { data.nextDue(route.deckIds) }
 
     val message = when {
         studied == 0 && route.practice -> "这个牌组还没有卡片。"
         studied == 0 -> "目前没有到期卡片。"
-        goalReached -> "已完成 $studied 张卡片。\n今日新卡目标已达成（${data.newCardsStudiedOn(day)}/$dailyNewLimit 张），可继续学习。"
+        goalReached -> "已完成 $studied 张卡片。\n今日新卡目标已达成（${data.newCardsStudiedOn(day, route.deckIds)}/$targetTotal 张），可继续学习。"
         else -> "已完成 $studied 张卡片。"
     }
     val nextLine = if (!route.practice && !moreAvailable && next != null && next > now) {

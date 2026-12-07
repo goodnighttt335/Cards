@@ -39,6 +39,27 @@ object FolderImport {
         return out
     }
 
+    fun readDirectory(root: java.io.File): List<IncomingFile> {
+        if (!root.isDirectory) return emptyList()
+        val out = mutableListOf<IncomingFile>()
+        fun walk(dir: java.io.File, prefix: String, depth: Int) {
+            if (depth > 16) return
+            val children = dir.listFiles() ?: return
+            for (f in children) {
+                val name = f.name
+                if (name.startsWith(".")) continue
+                if (f.isDirectory) {
+                    walk(f, "$prefix$name/", depth + 1)
+                } else if (DeckParser.isSupported(name) && f.length() <= MAX_FILE_BYTES) {
+                    val text = runCatching { f.readText(Charsets.UTF_8) }.getOrNull() ?: continue
+                    out += IncomingFile(prefix + name, text)
+                }
+            }
+        }
+        walk(root, "", 0)
+        return out
+    }
+
     /**
      * Files picked one by one: deck files are read as they are, and a .zip is opened up so
      * its folders become folders. Anything else is skipped.
@@ -61,7 +82,8 @@ object FolderImport {
 
     /** The file name the user chose in the system save dialog. */
     fun displayName(context: Context, uri: Uri): String? =
-        runCatching { DocumentFile.fromSingleUri(context, uri)?.name }.getOrNull()
+        if (uri.scheme == "file") uri.path?.let { java.io.File(it).name }
+        else runCatching { DocumentFile.fromSingleUri(context, uri)?.name }.getOrNull()
 
     fun rememberFolder(context: Context, treeUri: Uri) {
         runCatching {

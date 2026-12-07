@@ -106,9 +106,7 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
     }
 
     val now = rememberStudyTime()
-    val sessionNewLimit = remember(data, settings.dailyNewLimit, studyDay(now)) {
-        data.sessionNewLimit(settings.dailyNewLimit, studyDay(now))
-    }
+    val day = studyDay(now)
     val perDeck = remember(data, now) { data.countsByDeck(now) }
     val manual = settings.isManual(folderId)
     val subfolders = data.orderedFolders(folderId, manual)
@@ -202,6 +200,7 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
             if (!arranging && total.total > 0 && playShown) {
                 val deckIds = data.decksUnder(folderId).map { it.id }.toSet()
                 val title = folder?.name ?: "全部牌组"
+                val sessionNewLimit = data.sessionNewLimit(day, deckIds, settings::dailyNewLimitFor)
                 PlayMenu(
                     settings = settings,
                     studyCount = studyCount(data.counts(deckIds, settings.practiceFilters, now), sessionNewLimit),

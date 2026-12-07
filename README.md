@@ -1,3 +1,15 @@
+# Cards（简体中文增强版）
+
+> 本项目 Fork 自原仓库 [mrgrtapk/Cards](https://github.com/mrgrtapk/Cards)，在保留原版极简墨水屏体验与 FSRS 算法的基础上，针对中文用户和阅星瞳 S4 等设备做了以下增强：
+>
+> - **简体中文界面**：全套菜单、学习提示、导入向导与 FSRS 间隔提示中文化（应用名保留 `Cards`）。
+> - **`.apkg` 直导与离线音频**：支持直接导入 Anki `.apkg`（保留已有学习进度），自动提取单词 `.mp3` 到私有音频包，支持翻面手动/自动朗读（无本地录音时回退系统日语 TTS）。
+> - **按牌组独立的每日新卡目标**：支持全局默认或单牌组独立设定每日新卡目标，达到目标后仍可继续学习。
+> - **完整 4 档评分**：在「重来 / 记得 / 很熟」基础上补回「困难」，点「重来 / 困难」均会放回本轮队列末尾巩固。
+> - **兼容精简系统文件选择器**：在无系统 `DocumentsUI` 的设备（如阅星瞳 S4）上自动切换内置文件/目录浏览器。
+
+---
+
 # Cards
 
 **Flashcards for calm, focused study, made for e-ink devices, and inspired by Mudita Mindful Design.**

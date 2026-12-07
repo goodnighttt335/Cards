@@ -177,6 +177,7 @@ object LibraryCodec {
             "version" to VERSION,
             "newStudyDay" to data.newStudyDay,
             "newCardsStudied" to data.newCardsStudied,
+            "newCardsStudiedByDeck" to data.newCardsStudiedByDeck,
             "folders" to data.folders.map { mapOf("id" to it.id, "parent" to it.parentId, "name" to it.name, "pos" to it.position) },
             "decks" to data.decks.map { mapOf("id" to it.id, "folder" to it.folderId, "name" to it.name, "pos" to it.position) },
             "cards" to data.cards.map {
@@ -198,9 +199,13 @@ object LibraryCodec {
         fun Map<String, Any?>.str(k: String) = this[k] as? String
         fun Map<String, Any?>.long(k: String) = (this[k] as? Number)?.toLong() ?: 0L
         fun Map<String, Any?>.dbl(k: String) = (this[k] as? Number)?.toDouble() ?: 0.0
+        val byDeck = (root["newCardsStudiedByDeck"] as? Map<String, Any?>).orEmpty()
+            .mapNotNull { (k, v) -> (v as? Number)?.toInt()?.coerceAtLeast(0)?.let { k to it } }
+            .toMap()
         return LibraryData(
             newStudyDay = (root["newStudyDay"] as? Number)?.toLong() ?: Long.MIN_VALUE,
             newCardsStudied = (root["newCardsStudied"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0,
+            newCardsStudiedByDeck = byDeck,
             folders = list("folders").map {
                 Folder(it.str("id")!!, it.str("parent"), it.str("name").orEmpty(), it.long("pos").toInt())
             },

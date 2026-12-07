@@ -304,6 +304,13 @@ private fun runChecks() {
     val reopened = LibraryCodec.decode(LibraryCodec.encode(rated))
     check("rating a new card uses one slot across app restarts", reopened.remainingNewCards(1, day) == 0)
     check("exceeded daily target still allows another target-sized batch", reopened.sessionNewLimit(1, day) == 1)
+    val otherDeckId = reopened.decks.first { it.id != firstNew.deckId }.id
+    check("studying a new card in one deck keeps another deck's daily target intact", reopened.remainingNewCards(1, day, setOf(otherDeckId)) == 1)
+    check("the studied deck itself reflects 0 remaining for its daily target", reopened.remainingNewCards(1, day, setOf(firstNew.deckId)) == 0)
+    check(
+        "per-deck limit override sums independent deck targets",
+        reopened.remainingNewCards(day, setOf(firstNew.deckId, otherDeckId)) { id -> if (id == firstNew.deckId) 1 else 5 } == 5,
+    )
     check("unlimited target stays unlimited in sessionNewLimit", reopened.sessionNewLimit(0, day) == Int.MAX_VALUE)
     val nextQueue = reopened.studyQueue(ids, now + 10 * DAY_MS, reopened.remainingNewCards(1, day))
     check("exhausted limit still allows all due cards", nextQueue.isNotEmpty() && nextQueue.none { it.review.isNew })

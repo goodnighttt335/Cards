@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,7 +55,7 @@ import app.kompakt.flashcards.data.LibraryStore
 import app.kompakt.flashcards.data.SettingsStore
 import com.mudita.mmd.components.text.TextMMD
 
-private enum class DeckDialog { RENAME, RESET, DELETE }
+private enum class DeckDialog { RENAME, DAILY_GOAL, RESET, DELETE }
 
 /**
  * A deck at a glance: counts, Study, Practice, Shuffle, and a way into the full card list.
@@ -71,11 +72,13 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
     }
     val now = rememberStudyTime()
     val day = studyDay(now)
-    val newRemaining = remember(data, settings.dailyNewLimit, day) {
-        data.remainingNewCards(settings.dailyNewLimit, day)
+    val deckLimit = settings.dailyNewLimitFor(deckId)
+    val customLimit = settings.deckDailyNewLimits[deckId]
+    val newRemaining = remember(data, deckLimit, day, deckId) {
+        data.remainingNewCards(deckLimit, day, setOf(deckId))
     }
-    val sessionNewLimit = remember(data, settings.dailyNewLimit, day) {
-        data.sessionNewLimit(settings.dailyNewLimit, day)
+    val sessionNewLimit = remember(data, deckLimit, day, deckId) {
+        data.sessionNewLimit(deckLimit, day, setOf(deckId))
     }
     val cards = remember(data) { data.cardsOf(deckId) }
     val c = remember(data, now) { data.counts(setOf(deckId), now) }
@@ -99,8 +102,13 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
             if (settings.showTipsButton) {
                 IconAction(R.drawable.ic_fullscreen, "全屏操作提示") { showTips = true }
             }
+            val limitLabel = if (deckLimit == 0) "不设目标" else "$deckLimit 张"
             OverflowMenu(
-                listOf(
+                listOfNotNull(
+                    "每日新卡目标 · $limitLabel" to { dialog = DeckDialog.DAILY_GOAL },
+                    if (customLimit != null) "恢复全局目标（${if (settings.dailyNewLimit == 0) "不设目标" else "${settings.dailyNewLimit} 张"}）" to {
+                        settingsStore.update { it.withDeckDailyNewLimit(deckId, null) }
+                    } else null,
                     "重命名牌组" to { dialog = DeckDialog.RENAME },
                     "移动牌组" to { nav.go(Route.MoveItem(deckIds = setOf(deckId))) },
                     "重置进度" to { dialog = DeckDialog.RESET },
@@ -142,7 +150,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                         // Study follows the All / Due / New / Starred choice too.
                         val eligible = data.counts(setOf(deckId), settings.practiceFilters, now)
                         val n = studyCount(eligible, sessionNewLimit)
-                        val goalReached = settings.dailyNewLimit > 0 && newRemaining == 0
+                        val goalReached = deckLimit > 0 && newRemaining == 0
                         PrimaryButton(
                             text = when {
                                 n > 0 && goalReached && eligible.due == 0 -> "继续学习 · $n"
@@ -156,7 +164,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                         if (goalReached) {
                             Spacer(Modifier.height(6.dp))
                             TextMMD(
-                                text = "今日新卡目标已达成（${data.newCardsStudiedOn(day)}/${settings.dailyNewLimit} 张）",
+                                text = "今日新卡目标已达成（${data.newCardsStudiedOn(day, setOf(deckId))}/$deckLimit 张）",
                                 fontSize = 14.sp,
                                 color = MutedText,
                                 textAlign = TextAlign.Center,
@@ -266,6 +274,20 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
             },
             onConfirm = { name -> store.update { it.renameDeck(deckId, name) }; dialog = null },
             onDismiss = { dialog = null },
+        )
+        DeckDialog.DAILY_GOAL -> TextInputDialog(
+            title = "本牌组每日新卡目标（0 不设目标）",
+            initial = deckLimit.toString(),
+            confirmLabel = "保存",
+            validate = { text ->
+                if (text.toIntOrNull()?.let { it >= 0 } == true) null else "请输入 0 或正整数。"
+            },
+            onConfirm = { text ->
+                settingsStore.update { it.withDeckDailyNewLimit(deckId, text.toInt()) }
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+            keyboardType = KeyboardType.Number,
         )
         DeckDialog.RESET -> ConfirmDialog(
             title = "重置学习进度？",

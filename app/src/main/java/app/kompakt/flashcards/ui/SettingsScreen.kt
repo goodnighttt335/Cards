@@ -101,7 +101,7 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
                 val limit = if (settings.dailyNewLimit == 0) "不设目标" else "${settings.dailyNewLimit} 张"
                 Column(Modifier.padding(horizontal = ScreenPadding)) {
                     SeeMoreLink("每日新卡目标 · $limit", bold = false) { editDailyLimit = true }
-                    TextMMD(text = "所有牌组合计；达到目标后仍可继续学习新卡，到期复习照常。", fontSize = 14.sp, color = MutedText)
+                    TextMMD(text = "按每个牌组分别计算；达到目标后仍可继续学习新卡，到期复习照常。", fontSize = 14.sp, color = MutedText)
                 }
             }
             item(key = "auto-play-audio") {

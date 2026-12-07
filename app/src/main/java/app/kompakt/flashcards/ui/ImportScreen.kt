@@ -1,10 +1,18 @@
 package app.kompakt.flashcards.ui
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +25,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kompakt.flashcards.R
+import app.kompakt.flashcards.core.DeckParser
 import app.kompakt.flashcards.core.ImportReport
 import app.kompakt.flashcards.core.exportZip
 import app.kompakt.flashcards.data.ApkgImport
@@ -60,6 +73,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -131,6 +145,33 @@ class Importer internal constructor(
         store.importFiles(FolderImport.read(context, uri))
     }
 
+    internal fun importLocalFolder(dir: File) = run("无法读取所选文件夹。") {
+        audioNote = null
+        store.importFiles(FolderImport.readDirectory(dir))
+    }
+
+    internal fun writeExportToLocalFile(fileName: String) {
+        scope.launch {
+            busy = true
+            val savedPath = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = store.data.value.exportZip()
+                    val dir = context.getExternalFilesDir(null) ?: context.filesDir
+                    val out = File(dir, fileName)
+                    out.writeBytes(bytes)
+                    out.absolutePath
+                }.getOrNull()
+            }
+            busy = false
+            if (savedPath != null) onExported()
+            exportNote = if (savedPath != null) {
+                "已将全部卡片保存到：$savedPath"
+            } else {
+                "无法保存文件。"
+            }
+        }
+    }
+
     internal fun rememberFolder(uri: Uri) {
         FolderImport.rememberFolder(context, uri)
         lastFolder = uri
@@ -174,6 +215,14 @@ fun rememberImporter(store: LibraryStore, onExported: () -> Unit = {}): Importer
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val importer = remember { Importer(context.applicationContext, store, scope) }
+    var localPickerMode by remember { mutableStateOf<LocalPickerMode?>(null) }
+    var hasStoragePermission by remember { mutableStateOf(hasAllFilesAccess(context)) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        hasStoragePermission = hasAllFilesAccess(context)
+    }
+    val manageStorageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        hasStoragePermission = hasAllFilesAccess(context)
+    }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) importer.importFiles(uris)
     }
@@ -186,16 +235,169 @@ fun rememberImporter(store: LibraryStore, onExported: () -> Unit = {}): Importer
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) importer.writeExport(uri)
     }
+    fun requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.parse("package:${context.packageName}"),
+            )
+            runCatching { manageStorageLauncher.launch(intent) }
+                .onFailure { permissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE) }
+        } else {
+            permissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+    fun openLocalPicker(mode: LocalPickerMode) {
+        hasStoragePermission = hasAllFilesAccess(context)
+        localPickerMode = mode
+    }
     importer.pickFiles = {
         // Plain text, spreadsheets and zips; "*/*" too, since some file managers label .txt oddly.
-        files.launch(arrayOf("text/*", "application/zip", "application/x-zip-compressed", "*/*"))
+        try {
+            files.launch(arrayOf("text/*", "application/zip", "application/x-zip-compressed", "*/*"))
+        } catch (_: ActivityNotFoundException) {
+            openLocalPicker(LocalPickerMode.FILE)
+        }
     }
-    importer.pickFolder = { folder.launch(null) }
+    importer.pickFolder = {
+        try {
+            folder.launch(null)
+        } catch (_: ActivityNotFoundException) {
+            openLocalPicker(LocalPickerMode.FOLDER)
+        }
+    }
     importer.onExported = onExported
     importer.saveExport = {
-        export.launch("Cards-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.zip")
+        val fileName = "Cards-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.zip"
+        try {
+            export.launch(fileName)
+        } catch (_: ActivityNotFoundException) {
+            importer.writeExportToLocalFile(fileName)
+        }
+    }
+    localPickerMode?.let { mode ->
+        LocalStoragePickerDialog(
+            mode = mode,
+            hasStoragePermission = hasStoragePermission,
+            onRequestPermission = ::requestAllFilesAccess,
+            onPickFile = { file ->
+                localPickerMode = null
+                importer.importFiles(listOf(Uri.fromFile(file)))
+            },
+            onPickFolder = { dir ->
+                localPickerMode = null
+                importer.importLocalFolder(dir)
+            },
+            onDismiss = { localPickerMode = null },
+        )
     }
     return importer
+}
+
+private enum class LocalPickerMode { FILE, FOLDER }
+
+@Composable
+private fun LocalStoragePickerDialog(
+    mode: LocalPickerMode,
+    hasStoragePermission: Boolean,
+    onRequestPermission: () -> Unit,
+    onPickFile: (File) -> Unit,
+    onPickFolder: (File) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val root = remember { Environment.getExternalStorageDirectory() }
+    var currentDir by remember {
+        mutableStateOf(
+            File(root, "Download").takeIf { it.isDirectory } ?: root,
+        )
+    }
+    val entries = remember(currentDir, hasStoragePermission) {
+        val list = currentDir.listFiles()?.toList().orEmpty()
+            .filter { !it.name.startsWith(".") }
+            .filter { f ->
+                if (f.isDirectory) true
+                else if (mode == LocalPickerMode.FOLDER) false
+                else isImportableFile(f.name)
+            }
+            .sortedWith(compareBy<File> { !it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+        list
+    }
+    DialogFrame(onDismiss = onDismiss) {
+        TextMMD(
+            text = if (mode == LocalPickerMode.FILE) "选择导入文件" else "选择导入文件夹",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(4.dp))
+        TextMMD(text = currentDir.absolutePath, fontSize = 13.sp, color = MutedText)
+        if (!hasStoragePermission) {
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton("授权读取存储空间", onRequestPermission)
+        }
+        Spacer(Modifier.height(10.dp))
+        if (currentDir != root && currentDir.parentFile != null) {
+            TextMMD(
+                text = "← 返回上级目录",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { currentDir = currentDir.parentFile ?: root }
+                    .padding(vertical = 8.dp),
+            )
+            ListDivider()
+        }
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 280.dp),
+        ) {
+            if (entries.isEmpty()) {
+                item {
+                    TextMMD(
+                        text = if (mode == LocalPickerMode.FILE) "当前目录没有可导入的文件（.apkg / .zip / .txt / .csv）" else "当前目录没有子文件夹",
+                        fontSize = 14.sp,
+                        color = MutedText,
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
+                }
+            } else {
+                items(entries, key = { it.absolutePath }) { entry ->
+                    TextMMD(
+                        text = if (entry.isDirectory) "📁 ${entry.name}" else entry.name,
+                        fontSize = 16.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (entry.isDirectory) currentDir = entry
+                                else onPickFile(entry)
+                            }
+                            .padding(vertical = 10.dp),
+                    )
+                    ListDivider()
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        if (mode == LocalPickerMode.FOLDER) {
+            PrimaryButton("导入当前文件夹", { onPickFolder(currentDir) })
+            Spacer(Modifier.height(8.dp))
+        }
+        SecondaryButton("取消", onDismiss)
+    }
+}
+
+private fun hasAllFilesAccess(context: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Environment.isExternalStorageManager()
+    } else {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+private fun isImportableFile(name: String): Boolean {
+    val ext = name.substringAfterLast('.', "").lowercase()
+    return ext == "apkg" || ext == "zip" || DeckParser.isSupported(name)
 }
 
 /**

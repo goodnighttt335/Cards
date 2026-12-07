@@ -259,23 +259,62 @@ fun LibraryData.deleteCard(id: String): LibraryData = copy(cards = cards.filter 
 fun studyDay(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
     Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
 
-fun LibraryData.remainingNewCards(limit: Int, day: Long): Int =
-    if (limit == 0) Int.MAX_VALUE else (limit - newCardsStudiedOn(day)).coerceAtLeast(0)
+fun LibraryData.remainingNewCards(limit: Int, day: Long, deckIds: Set<String>? = null): Int =
+    if (limit == 0) Int.MAX_VALUE
+    else if (deckIds == null) (limit - newCardsStudiedOn(day)).coerceAtLeast(0)
+    else remainingNewCards(day, deckIds) { limit }
 
-/** New cards to queue for a study session: today's remaining goal, or another [limit]-sized batch once exceeded. */
-fun LibraryData.sessionNewLimit(limit: Int, day: Long): Int =
-    if (limit == 0) Int.MAX_VALUE else remainingNewCards(limit, day).let { if (it > 0) it else limit }
+fun LibraryData.remainingNewCards(day: Long, deckIds: Set<String>, limitForDeck: (String) -> Int): Int {
+    if (deckIds.isEmpty()) return 0
+    var sum = 0
+    for (id in deckIds) {
+        val limit = limitForDeck(id)
+        if (limit == 0) return Int.MAX_VALUE
+        sum += (limit - newCardsStudiedOn(day, setOf(id))).coerceAtLeast(0)
+    }
+    return sum
+}
 
-fun LibraryData.newCardsStudiedOn(day: Long): Int = if (newStudyDay == day) newCardsStudied else 0
+/** New cards to queue for a study session: today's remaining goal, or another target-sized batch once exceeded. */
+fun LibraryData.sessionNewLimit(limit: Int, day: Long, deckIds: Set<String>? = null): Int =
+    if (limit == 0) Int.MAX_VALUE
+    else if (deckIds == null) remainingNewCards(limit, day).let { if (it > 0) it else limit }
+    else sessionNewLimit(day, deckIds) { limit }
+
+fun LibraryData.sessionNewLimit(day: Long, deckIds: Set<String>, limitForDeck: (String) -> Int): Int {
+    val remaining = remainingNewCards(day, deckIds, limitForDeck)
+    if (remaining == Int.MAX_VALUE || remaining > 0) return remaining
+    return deckIds.sumOf { limitForDeck(it) }.coerceAtLeast(0)
+}
+
+fun LibraryData.newCardsStudiedOn(day: Long, deckIds: Set<String>? = null): Int {
+    if (newStudyDay != day) return 0
+    return if (deckIds == null) newCardsStudied else deckIds.sumOf { newCardsStudiedByDeck[it] ?: 0 }
+}
 
 fun LibraryData.setReview(cardId: String, review: ReviewState, day: Long? = null): LibraryData {
     val previous = cards.firstOrNull { it.id == cardId } ?: return this
     val updatedCards = cards.map { if (it.id == cardId) it.copy(review = review) else it }
     return when {
-        day != null && previous.review.isNew && !review.isNew ->
-            copy(cards = updatedCards, newStudyDay = day, newCardsStudied = newCardsStudiedOn(day) + 1)
-        !previous.review.isNew && review.isNew && newStudyDay == day ->
-            copy(cards = updatedCards, newCardsStudied = (newCardsStudied - 1).coerceAtLeast(0))
+        day != null && previous.review.isNew && !review.isNew -> {
+            val baseByDeck = if (newStudyDay == day) newCardsStudiedByDeck else emptyMap()
+            val updatedByDeck = baseByDeck + (previous.deckId to ((baseByDeck[previous.deckId] ?: 0) + 1))
+            copy(
+                cards = updatedCards,
+                newStudyDay = day,
+                newCardsStudied = newCardsStudiedOn(day) + 1,
+                newCardsStudiedByDeck = updatedByDeck,
+            )
+        }
+        !previous.review.isNew && review.isNew && newStudyDay == day -> {
+            val currentForDeck = newCardsStudiedByDeck[previous.deckId] ?: 0
+            val updatedByDeck = newCardsStudiedByDeck + (previous.deckId to (currentForDeck - 1).coerceAtLeast(0))
+            copy(
+                cards = updatedCards,
+                newCardsStudied = (newCardsStudied - 1).coerceAtLeast(0),
+                newCardsStudiedByDeck = updatedByDeck,
+            )
+        }
         else -> copy(cards = updatedCards)
     }
 }
