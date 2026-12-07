@@ -38,7 +38,9 @@ import app.kompakt.flashcards.core.Card
 import app.kompakt.flashcards.core.Fsrs
 import app.kompakt.flashcards.core.cardsOf
 import app.kompakt.flashcards.core.counts
+import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.remainingNewCards
+import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.deck
 import app.kompakt.flashcards.core.deleteDeck
@@ -68,8 +70,12 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
         return
     }
     val now = rememberStudyTime()
-    val newRemaining = remember(data, settings.dailyNewLimit, studyDay(now)) {
-        data.remainingNewCards(settings.dailyNewLimit, studyDay(now))
+    val day = studyDay(now)
+    val newRemaining = remember(data, settings.dailyNewLimit, day) {
+        data.remainingNewCards(settings.dailyNewLimit, day)
+    }
+    val sessionNewLimit = remember(data, settings.dailyNewLimit, day) {
+        data.sessionNewLimit(settings.dailyNewLimit, day)
     }
     val cards = remember(data) { data.cardsOf(deckId) }
     val c = remember(data, now) { data.counts(setOf(deckId), now) }
@@ -135,17 +141,27 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                     if (settings.menuStudy) {
                         // Study follows the All / Due / New / Starred choice too.
                         val eligible = data.counts(setOf(deckId), settings.practiceFilters, now)
-                        val n = studyCount(eligible, newRemaining)
+                        val n = studyCount(eligible, sessionNewLimit)
+                        val goalReached = settings.dailyNewLimit > 0 && newRemaining == 0
                         PrimaryButton(
                             text = when {
+                                n > 0 && goalReached && eligible.due == 0 -> "继续学习 · $n"
                                 n > 0 -> "学习 · $n"
-                                eligible.new > 0 && newRemaining == 0 -> "今日新卡额度已用完"
                                 else -> "目前没有要学习的卡片"
                             },
                             enabled = n > 0,
                             icon = if (n > 0) R.drawable.ic_play_filled else null,
                             onClick = { nav.go(Route.Study(setOf(deckId), deck.name, practice = false, filters = settings.practiceFilters)) },
                         )
+                        if (goalReached) {
+                            Spacer(Modifier.height(6.dp))
+                            TextMMD(
+                                text = "今日新卡目标已达成（${data.newCardsStudiedOn(day)}/${settings.dailyNewLimit} 张）",
+                                fontSize = 14.sp,
+                                color = MutedText,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                         val next = if (n == 0 && c.total > 0) data.nextDue(setOf(deckId)) else null
                         if (next != null) {
                             Spacer(Modifier.height(6.dp))
@@ -186,7 +202,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                                 if (settings.menuPractice) {
                                     data.practiceCards(setOf(deckId), f, now).size
                                 } else {
-                                    studyCount(data.counts(setOf(deckId), f, now), newRemaining)
+                                    studyCount(data.counts(setOf(deckId), f, now), sessionNewLimit)
                                 }
                             },
                             onChange = { f -> settingsStore.update { it.copy(practiceFilters = f) } },

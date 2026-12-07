@@ -1,0 +1,116 @@
+package app.kompakt.flashcards.data
+
+import android.content.Context
+import android.net.Uri
+import java.io.DataInputStream
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+/** Stores one pack in private storage. Only the requested recording is decompressed. */
+internal class OfflineAudioPack(private val context: Context) {
+    private val file = File(context.filesDir, "word-audio.zip")
+
+    fun import(uri: Uri): Int {
+        val temp = File.createTempFile("word-audio-", ".zip", context.filesDir)
+        try {
+            val input = context.contentResolver.openInputStream(uri) ?: error("无法打开音频包。")
+            input.use { source ->
+                temp.outputStream().buffered().use { target ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_PACK_BYTES) { "音频包超过 128 MB。" }
+                        target.write(buffer, 0, count)
+                    }
+                }
+            }
+            val count = ZipFile(temp).use { zip ->
+                require(zip.getEntry("cards-audio-v1") != null) { "请选择 Cards 离线音频包。" }
+                val entries = mutableSetOf<String>()
+                for (entry in zip.entries()) {
+                    if (!wordEntry.matches(entry.name)) continue
+                    require(entry.size in 1..MAX_CLIP_BYTES && entries.add(entry.name)) { "音频包中有无效的录音。" }
+                }
+                require(entries.isNotEmpty()) { "音频包中没有录音。" }
+                entries.size
+            }
+            Files.move(temp.toPath(), file.toPath(), REPLACE_EXISTING, ATOMIC_MOVE)
+            return count
+        } finally {
+            temp.delete()
+        }
+    }
+
+    /** Atomically writes a new pack from [writeEntries], preserving any existing pack if none are written. */
+    fun writePack(writeEntries: (ZipOutputStream) -> Int): Int {
+        val temp = File.createTempFile("word-audio-", ".zip", context.filesDir)
+        try {
+            var count = 0
+            ZipOutputStream(temp.outputStream().buffered()).use { zip ->
+                zip.putNextEntry(ZipEntry("cards-audio-v1"))
+                zip.write('1'.code)
+                zip.closeEntry()
+                count = writeEntries(zip)
+            }
+            if (count > 0) {
+                Files.move(temp.toPath(), file.toPath(), REPLACE_EXISTING, ATOMIC_MOVE)
+            }
+            return count
+        } finally {
+            temp.delete()
+        }
+    }
+
+    fun hasPack(): Boolean = file.isFile
+
+    fun hasClip(name: String): Boolean {
+        if (!file.isFile) return false
+        return runCatching {
+            ZipFile(file).use { zip ->
+                val entry = zip.getEntry(name) ?: return@use false
+                entry.size in 1..MAX_CLIP_BYTES
+            }
+        }.getOrDefault(false)
+    }
+
+    fun clipCount(): Int {
+        if (!file.isFile) return 0
+        return runCatching {
+            ZipFile(file).use { zip ->
+                var count = 0
+                for (entry in zip.entries()) {
+                    if (wordEntry.matches(entry.name) && entry.size in 1..MAX_CLIP_BYTES) count++
+                }
+                count
+            }
+        }.getOrDefault(0)
+    }
+
+    fun readClip(name: String): ByteArray? {
+        if (!file.isFile) return null
+        return ZipFile(file).use { zip ->
+            val entry = zip.getEntry(name) ?: return null
+            check(entry.size in 1..MAX_CLIP_BYTES)
+            ByteArray(entry.size.toInt()).also { clip ->
+                DataInputStream(zip.getInputStream(entry)).use {
+                    it.readFully(clip)
+                    check(it.read() == -1)
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_PACK_BYTES = 128L * 1024 * 1024
+        const val MAX_CLIP_BYTES = 1024L * 1024
+        val wordEntry = Regex("words/[0-9a-f]{64}\\.mp3")
+    }
+}

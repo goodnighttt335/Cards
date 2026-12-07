@@ -45,7 +45,7 @@ import app.kompakt.flashcards.core.Folder
 import app.kompakt.flashcards.core.LibraryData
 import app.kompakt.flashcards.core.childFolders
 import app.kompakt.flashcards.core.counts
-import app.kompakt.flashcards.core.remainingNewCards
+import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.countsByDeck
 import app.kompakt.flashcards.core.practiceCards
@@ -106,8 +106,8 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
     }
 
     val now = rememberStudyTime()
-    val newRemaining = remember(data, settings.dailyNewLimit, studyDay(now)) {
-        data.remainingNewCards(settings.dailyNewLimit, studyDay(now))
+    val sessionNewLimit = remember(data, settings.dailyNewLimit, studyDay(now)) {
+        data.sessionNewLimit(settings.dailyNewLimit, studyDay(now))
     }
     val perDeck = remember(data, now) { data.countsByDeck(now) }
     val manual = settings.isManual(folderId)
@@ -176,7 +176,7 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
     )
 
     ScreenScaffold(
-        title = if (selecting) "已选 ${selected.size} 项" else folder?.name ?: "Cards 简体中文",
+        title = if (selecting) "已选 ${selected.size} 项" else folder?.name ?: "Cards",
         subtitle = if (selecting) {
             folder?.name ?: "首页"
         } else {
@@ -204,9 +204,9 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
                 val title = folder?.name ?: "全部牌组"
                 PlayMenu(
                     settings = settings,
-                    studyCount = studyCount(data.counts(deckIds, settings.practiceFilters, now), newRemaining),
+                    studyCount = studyCount(data.counts(deckIds, settings.practiceFilters, now), sessionNewLimit),
                     practiceCount = { f -> data.practiceCards(deckIds, f, now).size },
-                    studyCountFor = { f -> studyCount(data.counts(deckIds, f, now), newRemaining) },
+                    studyCountFor = { f -> studyCount(data.counts(deckIds, f, now), sessionNewLimit) },
                     onStudy = { nav.go(Route.Study(deckIds, title, practice = false, filters = settings.practiceFilters)) },
                     onPractice = { f ->
                         val ids = store.data.value.practiceCards(deckIds, f, System.currentTimeMillis()).map { it.id }

@@ -262,6 +262,10 @@ fun studyDay(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
 fun LibraryData.remainingNewCards(limit: Int, day: Long): Int =
     if (limit == 0) Int.MAX_VALUE else (limit - newCardsStudiedOn(day)).coerceAtLeast(0)
 
+/** New cards to queue for a study session: today's remaining goal, or another [limit]-sized batch once exceeded. */
+fun LibraryData.sessionNewLimit(limit: Int, day: Long): Int =
+    if (limit == 0) Int.MAX_VALUE else remainingNewCards(limit, day).let { if (it > 0) it else limit }
+
 fun LibraryData.newCardsStudiedOn(day: Long): Int = if (newStudyDay == day) newCardsStudied else 0
 
 fun LibraryData.setReview(cardId: String, review: ReviewState, day: Long? = null): LibraryData {

@@ -50,8 +50,10 @@ import androidx.compose.ui.unit.sp
 import app.kompakt.flashcards.R
 import app.kompakt.flashcards.core.ImportReport
 import app.kompakt.flashcards.core.exportZip
+import app.kompakt.flashcards.data.ApkgImport
 import app.kompakt.flashcards.data.FolderImport
 import app.kompakt.flashcards.data.LibraryStore
+import app.kompakt.flashcards.data.OfflineAudioPack
 import app.kompakt.flashcards.data.SettingsStore
 import com.mudita.mmd.components.text.TextMMD
 import kotlinx.coroutines.CoroutineScope
@@ -82,6 +84,8 @@ class Importer internal constructor(
         private set
     var exportNote by mutableStateOf<String?>(null)
         private set
+    var audioNote by mutableStateOf<String?>(null)
+        private set
     var lastFolder by mutableStateOf(FolderImport.lastFolder(context))
         private set
     val lastFolderName: String? get() = lastFolder?.let { FolderImport.folderName(context, it) }
@@ -104,10 +108,26 @@ class Importer internal constructor(
     }
 
     internal fun importFiles(uris: List<Uri>) = run("无法读取所选文件。") {
-        store.importFiles(FolderImport.readFiles(context, uris))
+        val audioPack = OfflineAudioPack(context.applicationContext)
+        val apkgUris = mutableListOf<Uri>()
+        val otherUris = mutableListOf<Uri>()
+        for (uri in uris) {
+            val name = FolderImport.displayName(context, uri)
+            if (name?.endsWith(".apkg", ignoreCase = true) == true) apkgUris += uri else otherUris += uri
+        }
+        val incoming = FolderImport.readFiles(context, otherUris).toMutableList()
+        var audioClips = 0
+        for (uri in apkgUris) {
+            val res = ApkgImport.import(context, uri, audioPack)
+            incoming += res.files
+            audioClips += res.audioClips
+        }
+        audioNote = if (audioClips > 0) "同时导入了 $audioClips 条单词发音。" else null
+        store.importFiles(incoming)
     }
 
     fun importFolder(uri: Uri) = run("无法读取所选文件夹。") {
+        audioNote = null
         store.importFiles(FolderImport.read(context, uri))
     }
 
@@ -138,9 +158,13 @@ class Importer internal constructor(
     private fun run(failure: String, work: () -> ImportReport) {
         scope.launch {
             busy = true
-            val r = withContext(Dispatchers.IO) { runCatching(work).getOrNull() }
+            val result = withContext(Dispatchers.IO) { runCatching(work) }
             busy = false
-            received(r ?: ImportReport(warnings = listOf(failure)))
+            val report = result.getOrElse { error ->
+                audioNote = null
+                ImportReport(warnings = listOf(error.message ?: failure))
+            }
+            received(report)
         }
     }
 }
@@ -249,7 +273,7 @@ fun ImportButtons(importer: Importer) {
     PrimaryButton("选择文件", importer::chooseFiles, enabled = !importer.busy)
     Spacer(Modifier.height(6.dp))
     TextMMD(
-        text = ".txt  ·  .csv  ·  .zip",
+        text = ".txt  ·  .csv  ·  .zip  ·  .apkg",
         fontSize = 14.sp,
         color = MutedText,
         textAlign = TextAlign.Center,
@@ -286,10 +310,14 @@ fun ImportResult(importer: Importer) {
         TextMMD(text = if (ok) "导入成功 ✓" else "没有导入卡片", fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         TextMMD(
-            text = if (ok) report.summary else "未找到牌组文件。请选择 .txt、.csv 或包含这些文件的 .zip。",
+            text = if (ok) report.summary else "未找到牌组文件。请选择 .txt、.csv、.apkg 或包含牌组的 .zip。",
             fontSize = 15.sp,
             textAlign = TextAlign.Center,
         )
+        importer.audioNote?.let {
+            Spacer(Modifier.height(4.dp))
+            TextMMD(text = it, fontSize = 14.sp, textAlign = TextAlign.Center)
+        }
         importer.time?.let {
             TextMMD(text = "导入时间：" + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)), fontSize = 13.sp, color = MutedText)
         }

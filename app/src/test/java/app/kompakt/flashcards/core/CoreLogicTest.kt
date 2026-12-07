@@ -303,6 +303,8 @@ private fun runChecks() {
     val rated = lib2.setReview(firstNew.id, fsrs.next(firstNew.review, Rating.GOOD, now), day)
     val reopened = LibraryCodec.decode(LibraryCodec.encode(rated))
     check("rating a new card uses one slot across app restarts", reopened.remainingNewCards(1, day) == 0)
+    check("exceeded daily target still allows another target-sized batch", reopened.sessionNewLimit(1, day) == 1)
+    check("unlimited target stays unlimited in sessionNewLimit", reopened.sessionNewLimit(0, day) == Int.MAX_VALUE)
     val nextQueue = reopened.studyQueue(ids, now + 10 * DAY_MS, reopened.remainingNewCards(1, day))
     check("exhausted limit still allows all due cards", nextQueue.isNotEmpty() && nextQueue.none { it.review.isNew })
     check("unlimited still allows new cards", reopened.remainingNewCards(0, day) == Int.MAX_VALUE)
@@ -327,6 +329,11 @@ private fun runChecks() {
     check("reads kana from a JLPT card", Card("a", "d", "名前", "**なまえ**\n名字\n\n名前を教えて").japaneseReading() == "なまえ")
     check("reads a loanword rather than its gloss", Card("b", "d", "ベッド", "bed\n床").japaneseReading() == "ベッド")
     check("leaves a Chinese or English card quiet", Card("c", "d", "春天", "spring").japaneseReading() == null)
+    check(
+        "offlineAudioEntry is stable for trimmed front+back",
+        Card("a", "d", " 名前 ", " **なまえ**\n名字 ").offlineAudioEntry() ==
+            Card("b", "d", "名前", "**なまえ**\n名字").offlineAudioEntry(),
+    )
 
     println("Zip")
     val zip = lib2.exportZip()

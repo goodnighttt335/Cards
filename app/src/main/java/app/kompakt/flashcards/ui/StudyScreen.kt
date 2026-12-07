@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,8 +64,10 @@ import app.kompakt.flashcards.core.Rating
 import app.kompakt.flashcards.core.ReviewState
 import app.kompakt.flashcards.core.counts
 import app.kompakt.flashcards.core.japaneseReading
+import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.nextDue
 import app.kompakt.flashcards.core.remainingNewCards
+import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.setReview
 import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.studyQueue
@@ -74,7 +77,7 @@ import app.kompakt.flashcards.data.SettingsStore
 import app.kompakt.flashcards.data.TextSize
 import androidx.compose.ui.unit.sp
 import app.kompakt.flashcards.data.LibraryStore
-import app.kompakt.flashcards.data.OfflineJapaneseSpeech
+import app.kompakt.flashcards.data.OfflineCardPlayback
 import com.mudita.mmd.components.buttons.ButtonMMD
 import com.mudita.mmd.components.buttons.OutlinedButtonMMD
 import com.mudita.mmd.components.lazy.LazyColumnMMD
@@ -118,25 +121,31 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     // Look the card up in live data so edits made elsewhere show immediately.
     val current: Card? = queue.firstOrNull()?.let { id -> data.cards.firstOrNull { it.id == id } }
     val context = LocalView.current.context
-    val speech = remember(context) {
-        OfflineJapaneseSpeech(context) { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    val scope = rememberCoroutineScope()
+    val playback = remember(context) {
+        OfflineCardPlayback(context, scope) { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
     val lifecycle = (context.findActivity() as? ComponentActivity)?.lifecycle
-    DisposableEffect(speech, lifecycle) {
+    DisposableEffect(playback, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) speech.stop()
+            if (event == Lifecycle.Event.ON_PAUSE) playback.stop()
         }
         lifecycle?.addObserver(observer)
         onDispose {
             lifecycle?.removeObserver(observer)
-            speech.close()
+            playback.close()
         }
     }
-    DisposableEffect(speech, current?.id, revealed, editingCardId, choosingCard) {
-        onDispose { speech.stop() }
+    DisposableEffect(playback, current?.id, revealed, editingCardId, choosingCard) {
+        onDispose { playback.stop() }
     }
     val reading = if (revealed) remember(current) { current?.japaneseReading() } else null
-    val onSpeak: (() -> Unit)? = reading?.let { text -> { speech.speak(text) } }
+    val hasClip by produceState(initialValue = false, current?.id, revealed) {
+        value = if (revealed && current != null) playback.hasClip(current) else false
+    }
+    val onSpeak: (() -> Unit)? = if (revealed && current != null && (hasClip || reading != null)) {
+        { playback.play(current, reading) }
+    } else null
     LaunchedEffect(queue, current) {
         if (queue.isNotEmpty() && current == null) queue = queue.drop(1) // card was deleted
     }
@@ -144,17 +153,16 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     fun rate(card: Card, rating: Rating) {
         val now = System.currentTimeMillis()
         val day = studyDay(now)
-        val liveSettings = settingsStore.settings.value
         val before = if (route.practice) null else store.updateAndGet { library ->
             val review = library.cards.firstOrNull { it.id == card.id }?.review
-            if (review == null || (review.isNew && library.remainingNewCards(liveSettings.dailyNewLimit, day) == 0)) {
+            if (review == null) {
                 library to null
             } else {
                 library.setReview(card.id, fsrs.next(review, rating, now), day) to review
             }
         }
         if (!route.practice && before == null) {
-            queue = buildQueue(store.data.value, route, liveSettings)
+            queue = buildQueue(store.data.value, route, settingsStore.settings.value)
             revealed = false
             return
         }
@@ -545,7 +553,7 @@ private fun buildQueue(data: LibraryData, route: Route.Study, settings: AppSetti
         route.cardIds != null -> route.cardIds.filter { id -> data.cards.any { it.id == id } }
         route.practice -> data.cards.filter { it.deckId in route.deckIds }.map { it.id }
         else -> return data.studyQueue(
-            route.deckIds, now, data.remainingNewCards(settings.dailyNewLimit, studyDay(now)),
+            route.deckIds, now, data.sessionNewLimit(settings.dailyNewLimit, studyDay(now)),
             settings.shuffle, filters = route.filters,
         ).map { it.id }
     }
@@ -675,16 +683,19 @@ private fun Finished(
     onDone: () -> Unit,
 ) {
     val now = rememberStudyTime()
+    val day = studyDay(now)
     val remaining = remember(data, now) { data.counts(route.deckIds, route.filters, now) }
-    val newRemaining = data.remainingNewCards(dailyNewLimit, studyDay(now))
-    val moreCount = studyCount(remaining, newRemaining)
+    val newRemaining = data.remainingNewCards(dailyNewLimit, day)
+    val sessionNew = data.sessionNewLimit(dailyNewLimit, day)
+    val moreCount = studyCount(remaining, sessionNew)
     val moreAvailable = !route.practice && moreCount > 0
+    val goalReached = !route.practice && dailyNewLimit > 0 && newRemaining == 0
     val next = remember(data) { data.nextDue(route.deckIds) }
 
     val message = when {
-        !route.practice && remaining.new > 0 && newRemaining == 0 -> "今天的新卡额度已用完。"
         studied == 0 && route.practice -> "这个牌组还没有卡片。"
         studied == 0 -> "目前没有到期卡片。"
+        goalReached -> "已完成 $studied 张卡片。\n今日新卡目标已达成（${data.newCardsStudiedOn(day)}/$dailyNewLimit 张），可继续学习。"
         else -> "已完成 $studied 张卡片。"
     }
     val nextLine = if (!route.practice && !moreAvailable && next != null && next > now) {
