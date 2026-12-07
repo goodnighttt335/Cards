@@ -3,6 +3,11 @@
 
     <!-- No internet permission here: the public (store) edition never touches the network.
          The personal edition adds it in src/personal/AndroidManifest.xml for Wi‑Fi sync. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".FlashcardsApp"

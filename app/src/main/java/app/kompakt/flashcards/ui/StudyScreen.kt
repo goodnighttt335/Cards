@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.DisposableEffect
@@ -13,6 +15,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -58,6 +62,7 @@ import app.kompakt.flashcards.core.LibraryData
 import app.kompakt.flashcards.core.Rating
 import app.kompakt.flashcards.core.ReviewState
 import app.kompakt.flashcards.core.counts
+import app.kompakt.flashcards.core.japaneseReading
 import app.kompakt.flashcards.core.nextDue
 import app.kompakt.flashcards.core.remainingNewCards
 import app.kompakt.flashcards.core.setReview
@@ -69,6 +74,7 @@ import app.kompakt.flashcards.data.SettingsStore
 import app.kompakt.flashcards.data.TextSize
 import androidx.compose.ui.unit.sp
 import app.kompakt.flashcards.data.LibraryStore
+import app.kompakt.flashcards.data.OfflineJapaneseSpeech
 import com.mudita.mmd.components.buttons.ButtonMMD
 import com.mudita.mmd.components.buttons.OutlinedButtonMMD
 import com.mudita.mmd.components.lazy.LazyColumnMMD
@@ -111,6 +117,26 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
 
     // Look the card up in live data so edits made elsewhere show immediately.
     val current: Card? = queue.firstOrNull()?.let { id -> data.cards.firstOrNull { it.id == id } }
+    val context = LocalView.current.context
+    val speech = remember(context) {
+        OfflineJapaneseSpeech(context) { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
+    val lifecycle = (context.findActivity() as? ComponentActivity)?.lifecycle
+    DisposableEffect(speech, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) speech.stop()
+        }
+        lifecycle?.addObserver(observer)
+        onDispose {
+            lifecycle?.removeObserver(observer)
+            speech.close()
+        }
+    }
+    DisposableEffect(speech, current?.id, revealed, editingCardId, choosingCard) {
+        onDispose { speech.stop() }
+    }
+    val reading = if (revealed) remember(current) { current?.japaneseReading() } else null
+    val onSpeak: (() -> Unit)? = reading?.let { text -> { speech.speak(text) } }
     LaunchedEffect(queue, current) {
         if (queue.isNotEmpty() && current == null) queue = queue.drop(1) // card was deleted
     }
@@ -220,6 +246,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                 backSize = settings.backSize,
                 revealed = revealed,
                 leftAlign = settings.leftAlignCards,
+                onSpeak = onSpeak,
                 actions = {
                     // Optional buttons (Settings › Customization › Full-screen options), the
                     // All three appear only once the answer shows; the question side
@@ -288,6 +315,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                 onReveal = { revealed = true },
                 modifier = Modifier.weight(1f),
                 leftAlign = settings.leftAlignCards,
+                onSpeak = onSpeak,
             )
         }
 
@@ -352,6 +380,7 @@ private fun FullScreenCard(
     backSize: TextSize,
     revealed: Boolean,
     leftAlign: Boolean,
+    onSpeak: (() -> Unit)?,
     actions: @Composable RowScope.() -> Unit,
     onMiddle: () -> Unit,
     onLeft: () -> Unit,
@@ -387,7 +416,7 @@ private fun FullScreenCard(
                 horizontalAlignment = if (leftAlign) Alignment.Start else Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                CardText(card, frontSize, backSize, revealed, leftAlign)
+                CardText(card, frontSize, backSize, revealed, leftAlign, onSpeak)
             }
         }
         Row(
@@ -544,7 +573,8 @@ private fun CardFace(
     revealed: Boolean,
     onReveal: () -> Unit,
     modifier: Modifier,
-    leftAlign: Boolean = false,
+    leftAlign: Boolean,
+    onSpeak: (() -> Unit)?,
 ) {
     BoxWithConstraints(
         modifier
@@ -567,14 +597,21 @@ private fun CardFace(
             horizontalAlignment = if (leftAlign) Alignment.Start else Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            CardText(card, frontSize, backSize, revealed, leftAlign)
+            CardText(card, frontSize, backSize, revealed, leftAlign, onSpeak)
         }
     }
 }
 
 /** The front in bold, and once revealed a short rule and the back beneath it. */
 @Composable
-private fun CardText(card: Card, frontSize: TextSize, backSize: TextSize, revealed: Boolean, leftAlign: Boolean) {
+private fun CardText(
+    card: Card,
+    frontSize: TextSize,
+    backSize: TextSize,
+    revealed: Boolean,
+    leftAlign: Boolean,
+    onSpeak: (() -> Unit)?,
+) {
     val align = if (leftAlign) TextAlign.Start else TextAlign.Center
     // Left-aligned text fills the width, so its first line starts at the left edge.
     val textModifier = if (leftAlign) Modifier.fillMaxWidth() else Modifier
@@ -594,6 +631,9 @@ private fun CardText(card: Card, frontSize: TextSize, backSize: TextSize, reveal
                 .background(MaterialTheme.colorScheme.onSurface),
         )
         Spacer(Modifier.height(28.dp))
+        if (onSpeak != null) {
+            IconAction(R.drawable.ic_volume, "朗读单词", onClick = onSpeak)
+        }
         TextMMD(
             text = richText(card.back),
             fontSize = backSize.backSp(),

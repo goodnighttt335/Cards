@@ -323,6 +323,11 @@ private fun runChecks() {
     val weird = LibraryData(cards = listOf(Card("a", "d", "quote \" back\\slash ⏎\n\ttab é 😀", "x\u0001y")))
     check("escapes round-trip", LibraryCodec.decode(LibraryCodec.encode(weird)) == weird)
 
+    println("Japanese reading")
+    check("reads kana from a JLPT card", Card("a", "d", "名前", "**なまえ**\n名字\n\n名前を教えて").japaneseReading() == "なまえ")
+    check("reads a loanword rather than its gloss", Card("b", "d", "ベッド", "bed\n床").japaneseReading() == "ベッド")
+    check("leaves a Chinese or English card quiet", Card("c", "d", "春天", "spring").japaneseReading() == null)
+
     println("Zip")
     val zip = lib2.exportZip()
     val names = java.util.zip.ZipInputStream(zip.inputStream()).use { z -> generateSequence { z.nextEntry }.map { it.name }.toList() }
