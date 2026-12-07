@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +60,23 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
     val settings by settingsStore.settings.collectAsState()
     val importer = rememberImporter(store, onExported = { settingsStore.markBackedUp() })
 
+    var editDailyLimit by remember { mutableStateOf(false) }
+    if (editDailyLimit) {
+        TextInputDialog(
+            title = "每日新卡上限（0 表示不限量）",
+            initial = settings.dailyNewLimit.toString(),
+            confirmLabel = "保存",
+            validate = { text ->
+                if (text.toIntOrNull()?.let { it >= 0 } == true) null else "请输入 0 或正整数。"
+            },
+            onConfirm = { text ->
+                settingsStore.update { it.copy(dailyNewLimit = text.toInt()) }
+                editDailyLimit = false
+            },
+            onDismiss = { editDailyLimit = false },
+            keyboardType = KeyboardType.Number,
+        )
+    }
     var showAbout by remember { mutableStateOf(false) }
     if (showAbout) {
         AboutDialog(
@@ -78,7 +96,15 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
         // One row per item, and the scroll-bar arrows move two rows at a time, so nothing is
         // skipped over unseen.
         LazyColumnMMD(modifier = Modifier.fillMaxSize(), scrollStep = 2) {
-            item(key = "h-display") { SectionHeader("显示", Modifier.padding(top = 0.dp)) }
+            item(key = "h-daily-study") { SectionHeader("学习", Modifier.padding(top = 0.dp)) }
+            item(key = "daily-new-limit") {
+                val limit = if (settings.dailyNewLimit == 0) "不限量" else "${settings.dailyNewLimit} 张"
+                Column(Modifier.padding(horizontal = ScreenPadding)) {
+                    SeeMoreLink("每日新卡上限 · $limit", bold = false) { editDailyLimit = true }
+                    TextMMD(text = "所有牌组合计，到期复习照常。", fontSize = 14.sp, color = MutedText)
+                }
+            }
+            item(key = "h-display") { SectionHeader("显示") }
             item(key = "dark") {
                 SwitchRow(
                     title = "深色模式",

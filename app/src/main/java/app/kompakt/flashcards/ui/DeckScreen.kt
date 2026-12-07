@@ -38,6 +38,8 @@ import app.kompakt.flashcards.core.Card
 import app.kompakt.flashcards.core.Fsrs
 import app.kompakt.flashcards.core.cardsOf
 import app.kompakt.flashcards.core.counts
+import app.kompakt.flashcards.core.remainingNewCards
+import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.deck
 import app.kompakt.flashcards.core.deleteDeck
 import app.kompakt.flashcards.core.folderChain
@@ -65,7 +67,10 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
         LaunchedEffect(Unit) { nav.back() }
         return
     }
-    val now = remember(data) { System.currentTimeMillis() }
+    val now = rememberStudyTime()
+    val newRemaining = remember(data, settings.dailyNewLimit, studyDay(now)) {
+        data.remainingNewCards(settings.dailyNewLimit, studyDay(now))
+    }
     val cards = remember(data) { data.cardsOf(deckId) }
     val c = remember(data, now) { data.counts(setOf(deckId), now) }
     val starred = cards.count { it.starred }
@@ -129,9 +134,14 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
 
                     if (settings.menuStudy) {
                         // Study follows the All / Due / New / Starred choice too.
-                        val n = studyCount(data.counts(setOf(deckId), settings.practiceFilters, now))
+                        val eligible = data.counts(setOf(deckId), settings.practiceFilters, now)
+                        val n = studyCount(eligible, newRemaining)
                         PrimaryButton(
-                            text = if (n > 0) "学习 · $n" else "目前没有要学习的卡片",
+                            text = when {
+                                n > 0 -> "学习 · $n"
+                                eligible.new > 0 && newRemaining == 0 -> "今日新卡额度已用完"
+                                else -> "目前没有要学习的卡片"
+                            },
                             enabled = n > 0,
                             icon = if (n > 0) R.drawable.ic_play_filled else null,
                             onClick = { nav.go(Route.Study(setOf(deckId), deck.name, practice = false, filters = settings.practiceFilters)) },
@@ -176,7 +186,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                                 if (settings.menuPractice) {
                                     data.practiceCards(setOf(deckId), f, now).size
                                 } else {
-                                    studyCount(data.counts(setOf(deckId), f, now))
+                                    studyCount(data.counts(setOf(deckId), f, now), newRemaining)
                                 }
                             },
                             onChange = { f -> settingsStore.update { it.copy(practiceFilters = f) } },

@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,9 +59,12 @@ import app.kompakt.flashcards.core.Rating
 import app.kompakt.flashcards.core.ReviewState
 import app.kompakt.flashcards.core.counts
 import app.kompakt.flashcards.core.nextDue
+import app.kompakt.flashcards.core.remainingNewCards
 import app.kompakt.flashcards.core.setReview
+import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.studyQueue
 import app.kompakt.flashcards.core.toggleStar
+import app.kompakt.flashcards.data.AppSettings
 import app.kompakt.flashcards.data.SettingsStore
 import app.kompakt.flashcards.data.TextSize
 import androidx.compose.ui.unit.sp
@@ -69,6 +73,7 @@ import com.mudita.mmd.components.buttons.ButtonMMD
 import com.mudita.mmd.components.buttons.OutlinedButtonMMD
 import com.mudita.mmd.components.lazy.LazyColumnMMD
 import com.mudita.mmd.components.text.TextMMD
+import kotlinx.coroutines.delay
 
 /**
  * One card at a time: read the front, tap to reveal the back, then say how well you knew it.
@@ -80,7 +85,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     val settings by settingsStore.settings.collectAsState()
     val fsrs = remember { Fsrs() }
 
-    var queue by remember { mutableStateOf(buildQueue(data, route, settings.shuffle)) }
+    var queue by remember { mutableStateOf(buildQueue(data, route, settings)) }
     var revealed by remember { mutableStateOf(false) }
     var studied by remember { mutableIntStateOf(0) }
     var editingCardId by remember { mutableStateOf<String?>(null) }
@@ -96,8 +101,8 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     fun previous() {
         val step = history.lastOrNull() ?: return
         history = history.dropLast(1)
-        if (step.undoReview != null) {
-            store.update { it.setReview(step.cardId, step.undoReview) }
+        if (step.undoReview != null && step.ratedDay != null) {
+            store.update { it.setReview(step.cardId, step.undoReview, step.ratedDay) }
         }
         if (step.counted) studied--
         queue = step.queueBefore
@@ -111,18 +116,31 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     }
 
     fun rate(card: Card, rating: Rating) {
+        val now = System.currentTimeMillis()
+        val day = studyDay(now)
+        val liveSettings = settingsStore.settings.value
+        val before = if (route.practice) null else store.updateAndGet { library ->
+            val review = library.cards.firstOrNull { it.id == card.id }?.review
+            if (review == null || (review.isNew && library.remainingNewCards(liveSettings.dailyNewLimit, day) == 0)) {
+                library to null
+            } else {
+                library.setReview(card.id, fsrs.next(review, rating, now), day) to review
+            }
+        }
+        if (!route.practice && before == null) {
+            queue = buildQueue(store.data.value, route, liveSettings)
+            revealed = false
+            return
+        }
         record(
             Step(
                 cardId = card.id,
                 queueBefore = queue,
-                undoReview = if (route.practice) null else card.review,
+                undoReview = before,
+                ratedDay = day.takeIf { before != null },
                 counted = rating != Rating.AGAIN,
             ),
         )
-        if (!route.practice) {
-            val now = System.currentTimeMillis()
-            store.update { it.setReview(card.id, fsrs.next(card.review, rating, now)) }
-        }
         queue = if (rating == Rating.AGAIN) queue.drop(1) + card.id else queue.drop(1)
         if (rating != Rating.AGAIN) studied++
         revealed = false
@@ -146,7 +164,8 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     // "跳转到卡片": every card in this session's decks, fronts only.
     if (choosingCard) {
         BackHandler { choosingCard = false }
-        val scope = route.cardIds?.mapNotNull { id -> data.cards.firstOrNull { it.id == id } }
+        val ids = if (!route.practice && settings.dailyNewLimit > 0) queue.distinct() else route.cardIds
+        val scope = ids?.mapNotNull { id -> data.cards.firstOrNull { it.id == id } }
             ?: data.cards.filter { it.deckId in route.deckIds }
         CardPicker(
             cards = scope,
@@ -249,8 +268,9 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                 data = data,
                 route = route,
                 studied = studied,
+                dailyNewLimit = settings.dailyNewLimit,
                 onMore = {
-                    queue = buildQueue(store.data.value, route, settingsStore.settings.value.shuffle)
+                    queue = buildQueue(store.data.value, route, settingsStore.settings.value)
                     studied = 0
                     history = emptyList()
                 },
@@ -485,19 +505,22 @@ private data class Step(
     val queueBefore: List<String>,
     /** The card's schedule before it was rated (null when nothing was saved). */
     val undoReview: ReviewState? = null,
+    val ratedDay: Long? = null,
     /** Whether the step added to the "went through N cards" total. */
     val counted: Boolean = false,
 )
 
-private fun buildQueue(data: LibraryData, route: Route.Study, shuffle: Boolean): List<String> {
+private fun buildQueue(data: LibraryData, route: Route.Study, settings: AppSettings): List<String> {
+    val now = System.currentTimeMillis()
     val ids = when {
         route.cardIds != null -> route.cardIds.filter { id -> data.cards.any { it.id == id } }
         route.practice -> data.cards.filter { it.deckId in route.deckIds }.map { it.id }
         else -> return data.studyQueue(
-            route.deckIds, System.currentTimeMillis(), NEW_CARDS_PER_SESSION, shuffle, filters = route.filters,
+            route.deckIds, now, data.remainingNewCards(settings.dailyNewLimit, studyDay(now)),
+            settings.shuffle, filters = route.filters,
         ).map { it.id }
     }
-    return if (shuffle) ids.shuffled() else ids
+    return if (settings.shuffle) ids.shuffled() else ids
 }
 
 /** Card text sizes for Small / Medium / Large (Settings). */
@@ -603,13 +626,23 @@ private fun RowScope.RateButton(label: String, hint: String?, filled: Boolean, o
 }
 
 @Composable
-private fun Finished(data: LibraryData, route: Route.Study, studied: Int, onMore: () -> Unit, onDone: () -> Unit) {
-    val now = remember { System.currentTimeMillis() }
-    val remaining = remember(data) { data.counts(route.deckIds, route.filters, now) }
-    val moreAvailable = !route.practice && (remaining.due > 0 || remaining.new > 0)
+private fun Finished(
+    data: LibraryData,
+    route: Route.Study,
+    studied: Int,
+    dailyNewLimit: Int,
+    onMore: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val now = rememberStudyTime()
+    val remaining = remember(data, now) { data.counts(route.deckIds, route.filters, now) }
+    val newRemaining = data.remainingNewCards(dailyNewLimit, studyDay(now))
+    val moreCount = studyCount(remaining, newRemaining)
+    val moreAvailable = !route.practice && moreCount > 0
     val next = remember(data) { data.nextDue(route.deckIds) }
 
     val message = when {
+        !route.practice && remaining.new > 0 && newRemaining == 0 -> "今天的新卡额度已用完。"
         studied == 0 && route.practice -> "这个牌组还没有卡片。"
         studied == 0 -> "目前没有到期卡片。"
         else -> "已完成 $studied 张卡片。"
@@ -623,7 +656,7 @@ private fun Finished(data: LibraryData, route: Route.Study, studied: Int, onMore
         message = listOf(message, nextLine).filter { it.isNotEmpty() }.joinToString("\n"),
     ) {
         if (moreAvailable) {
-            PrimaryButton("继续学习 · ${studyCount(remaining)}", onMore)
+            PrimaryButton("继续学习 · $moreCount", onMore)
             Spacer(Modifier.height(12.dp))
             SecondaryButton("完成", onDone)
         } else if (route.practice && studied > 0) {
@@ -660,3 +693,11 @@ private fun CardPicker(cards: List<Card>, currentId: String?, onPick: (String) -
         }
     }
 }
+
+@Composable
+fun rememberStudyTime(): Long = produceState(initialValue = System.currentTimeMillis()) {
+    while (true) {
+        delay(60_000L - System.currentTimeMillis() % 60_000L)
+        value = System.currentTimeMillis()
+    }
+}.value

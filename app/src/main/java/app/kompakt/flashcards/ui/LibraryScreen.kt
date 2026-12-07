@@ -45,6 +45,8 @@ import app.kompakt.flashcards.core.Folder
 import app.kompakt.flashcards.core.LibraryData
 import app.kompakt.flashcards.core.childFolders
 import app.kompakt.flashcards.core.counts
+import app.kompakt.flashcards.core.remainingNewCards
+import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.countsByDeck
 import app.kompakt.flashcards.core.practiceCards
 import app.kompakt.flashcards.core.shift
@@ -103,7 +105,10 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
         return
     }
 
-    val now = remember(data) { System.currentTimeMillis() }
+    val now = rememberStudyTime()
+    val newRemaining = remember(data, settings.dailyNewLimit, studyDay(now)) {
+        data.remainingNewCards(settings.dailyNewLimit, studyDay(now))
+    }
     val perDeck = remember(data, now) { data.countsByDeck(now) }
     val manual = settings.isManual(folderId)
     val subfolders = data.orderedFolders(folderId, manual)
@@ -199,9 +204,9 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
                 val title = folder?.name ?: "全部牌组"
                 PlayMenu(
                     settings = settings,
-                    studyCount = studyCount(data.counts(deckIds, settings.practiceFilters, now)),
+                    studyCount = studyCount(data.counts(deckIds, settings.practiceFilters, now), newRemaining),
                     practiceCount = { f -> data.practiceCards(deckIds, f, now).size },
-                    studyCountFor = { f -> studyCount(data.counts(deckIds, f, now)) },
+                    studyCountFor = { f -> studyCount(data.counts(deckIds, f, now), newRemaining) },
                     onStudy = { nav.go(Route.Study(deckIds, title, practice = false, filters = settings.practiceFilters)) },
                     onPractice = { f ->
                         val ids = store.data.value.practiceCards(deckIds, f, System.currentTimeMillis()).map { it.id }
@@ -491,8 +496,8 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
 private fun sumCounts(data: LibraryData, folderId: String?, perDeck: Map<String, DeckCounts>): DeckCounts =
     data.decksUnder(folderId).fold(DeckCounts()) { acc, d -> acc + (perDeck[d.id] ?: DeckCounts()) }
 
-/** Cards one session would show: all due + new cards up to the per-session limit. */
-fun studyCount(c: DeckCounts): Int = c.due + minOf(c.new, NEW_CARDS_PER_SESSION)
+/** Cards one session would show: all due cards plus new cards within today's remaining allowance. */
+fun studyCount(c: DeckCounts, newRemaining: Int): Int = c.due + minOf(c.new, newRemaining)
 
 /** "12 cards · 3 due · 5 new" — each part can be hidden in Settings. Null when nothing's left. */
 fun deckSubtitle(c: DeckCounts, settings: AppSettings): String? = buildList {

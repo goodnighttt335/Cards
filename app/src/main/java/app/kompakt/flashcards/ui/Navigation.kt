@@ -109,8 +109,6 @@ class Navigator(
 /** How many never-seen cards one study session introduces: all of them. */
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
-const val NEW_CARDS_PER_SESSION = Int.MAX_VALUE
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FlashcardsRoot(store: LibraryStore, settingsStore: SettingsStore) {

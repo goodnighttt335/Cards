@@ -1,6 +1,8 @@
 package app.kompakt.flashcards.core
 
 import java.io.ByteArrayOutputStream
+import java.time.Instant
+import java.time.ZoneId
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -254,8 +256,25 @@ fun LibraryData.upsertCard(card: Card): LibraryData =
 
 fun LibraryData.deleteCard(id: String): LibraryData = copy(cards = cards.filter { it.id != id })
 
-fun LibraryData.setReview(cardId: String, review: ReviewState): LibraryData =
-    copy(cards = cards.map { if (it.id == cardId) it.copy(review = review) else it })
+fun studyDay(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+    Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
+
+fun LibraryData.remainingNewCards(limit: Int, day: Long): Int =
+    if (limit == 0) Int.MAX_VALUE else (limit - newCardsStudiedOn(day)).coerceAtLeast(0)
+
+fun LibraryData.newCardsStudiedOn(day: Long): Int = if (newStudyDay == day) newCardsStudied else 0
+
+fun LibraryData.setReview(cardId: String, review: ReviewState, day: Long? = null): LibraryData {
+    val previous = cards.firstOrNull { it.id == cardId } ?: return this
+    val updatedCards = cards.map { if (it.id == cardId) it.copy(review = review) else it }
+    return when {
+        day != null && previous.review.isNew && !review.isNew ->
+            copy(cards = updatedCards, newStudyDay = day, newCardsStudied = newCardsStudiedOn(day) + 1)
+        !previous.review.isNew && review.isNew && newStudyDay == day ->
+            copy(cards = updatedCards, newCardsStudied = (newCardsStudied - 1).coerceAtLeast(0))
+        else -> copy(cards = updatedCards)
+    }
+}
 
 fun LibraryData.resetDeck(deckId: String): LibraryData =
     copy(cards = cards.map { if (it.deckId == deckId) it.copy(review = ReviewState.NEW) else it })
