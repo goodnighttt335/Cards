@@ -104,6 +104,13 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
                     TextMMD(text = "所有牌组合计；达到目标后仍可继续学习新卡，到期复习照常。", fontSize = 14.sp, color = MutedText)
                 }
             }
+            item(key = "auto-play-audio") {
+                SwitchRow(
+                    title = "显示答案时自动播放音频",
+                    subtitle = "翻面后自动朗读当前单词（需有本地录音或系统日语语音）。",
+                    checked = settings.autoPlayAudio,
+                ) { on -> settingsStore.update { it.copy(autoPlayAudio = on) } }
+            }
             item(key = "h-display") { SectionHeader("显示") }
             item(key = "dark") {
                 SwitchRow(

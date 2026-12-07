@@ -146,6 +146,13 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     val onSpeak: (() -> Unit)? = if (revealed && current != null && (hasClip || reading != null)) {
         { playback.play(current, reading) }
     } else null
+    LaunchedEffect(current?.id, revealed, settings.autoPlayAudio) {
+        if (revealed && settings.autoPlayAudio && current != null) {
+            if (playback.hasClip(current) || reading != null) {
+                playback.play(current, reading)
+            }
+        }
+    }
     LaunchedEffect(queue, current) {
         if (queue.isNotEmpty() && current == null) queue = queue.drop(1) // card was deleted
     }
@@ -360,9 +367,12 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                 }
             } else {
                 val now = remember(current.id) { System.currentTimeMillis() }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     RateButton("重来", fsrs.previewLabel(current.review, Rating.AGAIN, now), filled = false) {
                         rate(current, Rating.AGAIN)
+                    }
+                    RateButton("困难", fsrs.previewLabel(current.review, Rating.HARD, now), filled = false) {
+                        rate(current, Rating.HARD)
                     }
                     RateButton("记得", fsrs.previewLabel(current.review, Rating.GOOD, now), filled = true) {
                         rate(current, Rating.GOOD)
@@ -656,9 +666,9 @@ private fun CardText(
 private fun RowScope.RateButton(label: String, hint: String?, filled: Boolean, onClick: () -> Unit) {
     val content: @Composable RowScope.() -> Unit = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            TextMMD(text = label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            TextMMD(text = label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             if (hint != null) {
-                TextMMD(text = hint, style = MaterialTheme.typography.labelSmall)
+                TextMMD(text = hint, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
             }
         }
     }

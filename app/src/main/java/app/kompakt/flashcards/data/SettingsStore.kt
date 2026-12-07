@@ -86,6 +86,7 @@ data class AppSettings(
     val showDueCount: Boolean = true,
     /** Practice chips: empty = All. */
     val dailyNewLimit: Int = 0,
+    val autoPlayAudio: Boolean = true,
     val practiceFilters: Set<PracticeFilter> = emptySet(),
 ) {
     val visibleTabs: List<NavTab> get() = tabOrder.filter { it !in hiddenTabs }
@@ -148,6 +149,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_SHOW_DUE, next.showDueCount)
             .putInt(KEY_DEFAULTS, DEFAULTS_VERSION)
             .putInt(KEY_DAILY_NEW_LIMIT, next.dailyNewLimit)
+            .putBoolean(KEY_AUTO_PLAY_AUDIO, next.autoPlayAudio)
             .putStringSet(KEY_PRACTICE_FILTERS, next.practiceFilters.map { it.name }.toSet())
             .apply()
     }
@@ -206,6 +208,7 @@ class SettingsStore(context: Context) {
             showNewCount = prefs.getBoolean(KEY_SHOW_NEW, defaults.showNewCount),
             showDueCount = prefs.getBoolean(KEY_SHOW_DUE, defaults.showDueCount),
             dailyNewLimit = prefs.getInt(KEY_DAILY_NEW_LIMIT, defaults.dailyNewLimit).coerceAtLeast(0),
+            autoPlayAudio = prefs.getBoolean(KEY_AUTO_PLAY_AUDIO, defaults.autoPlayAudio),
             practiceFilters = prefs.getStringSet(KEY_PRACTICE_FILTERS, emptySet()).orEmpty()
                 .mapNotNull { n -> PracticeFilter.entries.firstOrNull { it.name == n } }.toSet(),
         )
@@ -251,6 +254,7 @@ class SettingsStore(context: Context) {
         const val KEY_DEFAULTS = "defaultsVersion"
         const val DEFAULTS_VERSION = 2
         const val KEY_DAILY_NEW_LIMIT = "dailyNewLimit"
+        const val KEY_AUTO_PLAY_AUDIO = "autoPlayAudio"
         const val KEY_PRACTICE_FILTERS = "practiceFilters"
     }
 }
