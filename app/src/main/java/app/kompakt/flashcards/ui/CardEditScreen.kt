@@ -100,14 +100,14 @@ fun CardEditor(
     var savedCount by rememberSaveable { mutableStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    // "Add card" before a deck was chosen: ask for the deck, then save.
+    // "添加卡片" before a deck was chosen: ask for the deck, then save.
     var saveAfterPick by remember { mutableStateOf(false) }
     val frontFocus = remember { FocusRequester() }
 
     if (picking) {
         DeckPicker(
             store = store,
-            title = if (existing != null) "Move to…" else "Add card to…",
+            title = if (existing != null) "移动到…" else "添加卡片到…",
             startFolderId = deck?.folderId ?: folderHint,
             currentDeckId = deck?.id,
             onPick = { id ->
@@ -160,7 +160,7 @@ fun CardEditor(
     }
 
     ScreenScaffold(
-        title = if (existing != null) "Edit card" else "New card",
+        title = if (existing != null) "编辑卡片" else "新建卡片",
         onBack = onClose,
         actions = {
             if (existing != null) {
@@ -179,18 +179,18 @@ fun CardEditor(
         ) {
             item(key = "deck") {
                 Column {
-                    FieldLabel("Deck")
+                    FieldLabel("牌组")
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
                             .border(1.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button, onClickLabel = "Choose deck") { picking = true }
+                            .clickable(role = Role.Button, onClickLabel = "选择牌组") { picking = true }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TextMMD(
-                            text = deck?.let { data.deckPath(it).replace("/", " / ") } ?: "Choose a deck",
+                            text = deck?.let { data.deckPath(it).replace("/", " / ") } ?: "请选择牌组",
                             fontSize = 17.sp,
                             fontWeight = if (deck == null) FontWeight.Normal else FontWeight.Medium,
                             maxLines = 2,
@@ -198,13 +198,13 @@ fun CardEditor(
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(8.dp))
-                        TextMMD(text = if (deck == null) "Choose" else "Change", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        TextMMD(text = if (deck == null) "选择" else "更换", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
             item(key = "front") {
                 Column(Modifier.padding(top = 20.dp)) {
-                    FieldLabel("Front")
+                    FieldLabel("正面")
                     TextFieldMMD(
                         value = frontField,
                         onValueChange = { frontField = it },
@@ -218,7 +218,7 @@ fun CardEditor(
             }
             item(key = "back") {
                 Column(Modifier.padding(top = 20.dp)) {
-                    FieldLabel("Back") { marker -> backField = backField.toggleMarker(marker) }
+                    FieldLabel("反面") { marker -> backField = backField.toggleMarker(marker) }
                     TextFieldMMD(
                         value = backField,
                         onValueChange = { backField = it },
@@ -231,20 +231,20 @@ fun CardEditor(
             item(key = "save") {
                 Column(Modifier.padding(top = 28.dp)) {
                     PrimaryButton(
-                        text = if (existing != null) "Save" else "Add card",
+                        text = if (existing != null) "保存" else "添加卡片",
                         enabled = front.isNotBlank() && back.isNotBlank(),
                         onClick = ::save,
                     )
                     if (existing == null && savedCount > 0 && deck != null) {
                         Spacer(Modifier.height(12.dp))
-                        TextMMD(text = "$savedCount added to ${deck.name}", fontSize = 14.sp)
+                        TextMMD(text = "已添加 $savedCount 张卡片到「${deck.name}」", fontSize = 14.sp)
                     }
                 }
             }
             if (existing != null) {
                 item(key = "delete") {
                     Column(Modifier.padding(top = 12.dp)) {
-                        SecondaryButton("Delete card", { confirmDelete = true })
+                        SecondaryButton("删除卡片", { confirmDelete = true })
                     }
                 }
             }
@@ -253,9 +253,9 @@ fun CardEditor(
 
     if (confirmDelete && existing != null) {
         ConfirmDialog(
-            title = "Delete this card?",
+            title = "删除这张卡片？",
             message = RichText.plain(existing.front).take(80),
-            confirmLabel = "Delete",
+            confirmLabel = "删除",
             onConfirm = {
                 confirmDelete = false
                 store.update { it.deleteCard(existing.id) }
@@ -266,15 +266,15 @@ fun CardEditor(
     }
 }
 
-/** "Front" / "Back" with small B and I buttons that bold or italicize the selected words. */
+/** "正面" / "反面" with small B and I buttons that bold or italicize the selected words. */
 @Composable
 private fun FieldLabel(text: String, onFormat: ((String) -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextMMD(text = text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         if (onFormat != null) {
-            FormatButton("B", "Bold", FontWeight.Black, FontStyle.Normal) { onFormat("**") }
+            FormatButton("B", "加粗", FontWeight.Black, FontStyle.Normal) { onFormat("**") }
             Spacer(Modifier.width(8.dp))
-            FormatButton("I", "Italics", FontWeight.Medium, FontStyle.Italic) { onFormat("*") }
+            FormatButton("I", "斜体", FontWeight.Medium, FontStyle.Italic) { onFormat("*") }
         }
     }
     Spacer(Modifier.height(8.dp))

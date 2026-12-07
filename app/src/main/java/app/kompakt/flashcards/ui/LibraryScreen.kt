@@ -60,7 +60,6 @@ import app.kompakt.flashcards.core.folder
 import app.kompakt.flashcards.core.folderChain
 import app.kompakt.flashcards.core.isFolderEmpty
 import app.kompakt.flashcards.core.nameTakenInFolder
-import app.kompakt.flashcards.core.plural
 import app.kompakt.flashcards.core.renameDeck
 import app.kompakt.flashcards.core.renameFolder
 import app.kompakt.flashcards.data.AppSettings
@@ -149,7 +148,7 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
                     context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("no stream")
                 }.isSuccess
             }
-            Toast.makeText(context, if (ok) "Exported" else "Couldn't export", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (ok) "导出成功" else "导出失败", Toast.LENGTH_SHORT).show()
         }
     }
     val zipExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { saveTo(it) }
@@ -165,16 +164,16 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
         selecting = false
         arranging = true
     }
-    val orderItems: List<Pair<String, () -> Unit>> = listOf("Sort" to { startSorting() })
+    val orderItems: List<Pair<String, () -> Unit>> = listOf("排序" to { startSorting() })
     val selectItems: List<Pair<String, () -> Unit>> = listOf(
-        "Select" to { startSelecting(all = false) },
-        "Select all" to { startSelecting(all = true) },
+        "选择" to { startSelecting(all = false) },
+        "全选" to { startSelecting(all = true) },
     )
 
     ScreenScaffold(
-        title = if (selecting) "${selected.size} selected" else folder?.name ?: "Cards",
+        title = if (selecting) "已选 ${selected.size} 项" else folder?.name ?: "Cards 简体中文",
         subtitle = if (selecting) {
-            folder?.name ?: "Home"
+            folder?.name ?: "首页"
         } else {
             folder?.let { f -> data.folderChain(f.parentId).joinToString(" / ") { it.name }.ifEmpty { null } }
         },
@@ -188,16 +187,16 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
         actions = actions@{
             if (selecting) {
                 if (selected.size < allKeys.size) {
-                    TextAction("Select all") { picked = allKeys.toSet() }
+                    TextAction("全选") { picked = allKeys.toSet() }
                 } else {
-                    TextAction("Deselect all") { picked = emptySet() }
+                    TextAction("取消全选") { picked = emptySet() }
                 }
                 return@actions
             }
             val playShown = if (folder == null) settings.showPlayOnHome else settings.showPlayButton
             if (!arranging && total.total > 0 && playShown) {
                 val deckIds = data.decksUnder(folderId).map { it.id }.toSet()
-                val title = folder?.name ?: "All decks"
+                val title = folder?.name ?: "全部牌组"
                 PlayMenu(
                     settings = settings,
                     studyCount = studyCount(data.counts(deckIds, settings.practiceFilters, now)),
@@ -215,21 +214,21 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
             if (folder != null) {
                 // "+ New" in the bottom bar covers this unless it's been hidden there.
                 if (NavTab.NEW !in settings.visibleTabs) {
-                    IconAction(R.drawable.ic_add, "New card, deck, or folder") { dialog = LibraryDialog.New }
+                    IconAction(R.drawable.ic_add, "新建卡片、牌组或文件夹") { dialog = LibraryDialog.New }
                 }
                 OverflowMenu(
                     listOf(
-                        "Rename folder" to { dialog = LibraryDialog.RenameFolder(folder.id, folder.name, folder.parentId) },
-                        "Move folder" to { nav.go(Route.MoveItem(folderIds = setOf(folder.id))) },
+                        "重命名文件夹" to { dialog = LibraryDialog.RenameFolder(folder.id, folder.name, folder.parentId) },
+                        "移动文件夹" to { nav.go(Route.MoveItem(folderIds = setOf(folder.id))) },
                     ) + (if (allKeys.isNotEmpty()) selectItems else emptyList()) + orderItems + listOf(
-                        "Reset progress" to { dialog = LibraryDialog.ResetFolder(folder.id, folder.name) },
-                        "Delete folder" to { dialog = LibraryDialog.DeleteFolder(folder.id, folder.name) },
+                        "重置进度" to { dialog = LibraryDialog.ResetFolder(folder.id, folder.name) },
+                        "删除文件夹" to { dialog = LibraryDialog.DeleteFolder(folder.id, folder.name) },
                     ),
                 )
             } else {
                 // These live in the navigation strip unless the user has hidden them there.
                 if (NavTab.NEW !in settings.visibleTabs) {
-                    IconAction(R.drawable.ic_add, "New card, deck, or folder") { dialog = LibraryDialog.New }
+                    IconAction(R.drawable.ic_add, "新建卡片、牌组或文件夹") { dialog = LibraryDialog.New }
                 }
                 if (NavTab.SYNC !in settings.visibleTabs) {
                     IconAction(NavTab.SYNC.icon(), NavTab.SYNC.title) { nav.openSync() }
@@ -242,19 +241,19 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
             if (subfolders.isEmpty() && decks.isEmpty()) {
                 if (folder == null) {
                     EmptyState(
-                        title = "No cards yet",
+                        title = "还没有卡片",
                         message = if (BuildConfig.SYNC_ENABLED) {
-                            "Write your cards on your computer and send them here over Wi‑Fi."
+                            "在电脑上制作卡片，再通过 Wi‑Fi 传到这里。"
                         } else {
-                            "Write your cards on a computer and import the files, or tap + to write one here."
+                            "可在电脑上制作卡片后导入，也可点「+」直接新建。"
                         },
                     ) {
-                        PrimaryButton(if (BuildConfig.SYNC_ENABLED) "Open Sync" else "Import cards", { nav.openSync() })
+                        PrimaryButton(if (BuildConfig.SYNC_ENABLED) "打开同步" else "导入卡片", { nav.openSync() })
                     }
                 } else {
                     EmptyState(
-                        title = "Empty folder",
-                        message = "Send decks into this folder from your computer, or tap + to add a card, deck, or folder.",
+                        title = "文件夹为空",
+                        message = "可以从电脑导入牌组，或点「+」添加卡片、牌组或文件夹。",
                     )
                 }
             } else {
@@ -334,8 +333,8 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
                 Modifier.padding(ScreenPadding),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                SecondaryButton("Sort A–Z", { store.update { it.sortByName(folderId) } }, compact = true, modifier = Modifier.weight(1f))
-                PrimaryButton("Done", { arranging = false }, modifier = Modifier.weight(1f))
+                SecondaryButton("按名称排序", { store.update { it.sortByName(folderId) } }, compact = true, modifier = Modifier.weight(1f))
+                PrimaryButton("完成", { arranging = false }, modifier = Modifier.weight(1f))
             }
         }
         if (selecting) {
@@ -344,19 +343,19 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val any = selected.isNotEmpty()
-                SecondaryButton("Move", enabled = any, compact = true, modifier = Modifier.weight(1f), onClick = {
+                SecondaryButton("移动", enabled = any, compact = true, modifier = Modifier.weight(1f), onClick = {
                     val route = Route.MoveItem(deckIds = selDecks, folderIds = selFolders)
                     stopSelecting()
                     nav.go(route)
                 })
-                SecondaryButton("Export", enabled = any, compact = true, modifier = Modifier.weight(1f), onClick = {
+                SecondaryButton("导出", enabled = any, compact = true, modifier = Modifier.weight(1f), onClick = {
                     val f = selFolders
                     val d = selDecks
                     exportBytes = { store.data.value.exportItemsZip(f, d) }
                     zipExporter.launch(exportFileName(folder?.name ?: "Cards", "zip"))
                     stopSelecting()
                 })
-                SecondaryButton("Delete", enabled = any, compact = true, modifier = Modifier.weight(1f), onClick = {
+                SecondaryButton("删除", enabled = any, compact = true, modifier = Modifier.weight(1f), onClick = {
                     dialog = LibraryDialog.DeleteSelected(selFolders, selDecks)
                 })
             }
@@ -381,38 +380,38 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
         is LibraryDialog.FolderActions -> ActionsDialog(
             title = d.name,
             actions = listOf(
-                "Rename" to { dialog = LibraryDialog.RenameFolder(d.id, d.name, folderId) },
-                "Move" to {
+                "重命名" to { dialog = LibraryDialog.RenameFolder(d.id, d.name, folderId) },
+                "移动" to {
                     dialog = null
                     nav.go(Route.MoveItem(folderIds = setOf(d.id)))
                 },
-                "Sort" to {
+                "排序" to {
                     dialog = null
                     startSorting()
                 },
-                "Export" to {
+                "导出" to {
                     dialog = null
                     val id = d.id
                     exportBytes = { store.data.value.exportFolderZip(id) }
                     zipExporter.launch(exportFileName(d.name, "zip"))
                 },
-                "Delete" to { dialog = LibraryDialog.DeleteFolder(d.id, d.name) },
+                "删除" to { dialog = LibraryDialog.DeleteFolder(d.id, d.name) },
             ),
             onDismiss = { dialog = null },
         )
         is LibraryDialog.DeckActions -> ActionsDialog(
             title = d.name,
             actions = listOf(
-                "Rename" to { dialog = LibraryDialog.RenameDeck(d.id, d.name, folderId) },
-                "Move" to {
+                "重命名" to { dialog = LibraryDialog.RenameDeck(d.id, d.name, folderId) },
+                "移动" to {
                     dialog = null
                     nav.go(Route.MoveItem(deckIds = setOf(d.id)))
                 },
-                "Sort" to {
+                "排序" to {
                     dialog = null
                     startSorting()
                 },
-                "Export" to {
+                "导出" to {
                     dialog = null
                     val id = d.id
                     exportBytes = {
@@ -421,37 +420,37 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
                     }
                     textExporter.launch(exportFileName(d.name, "txt"))
                 },
-                "Delete" to { dialog = LibraryDialog.DeleteDeck(d.id, d.name) },
+                "删除" to { dialog = LibraryDialog.DeleteDeck(d.id, d.name) },
             ),
             onDismiss = { dialog = null },
         )
         is LibraryDialog.RenameFolder -> TextInputDialog(
-            title = "Rename folder",
+            title = "重命名文件夹",
             initial = d.name,
-            confirmLabel = "Save",
-            validate = { name -> if (data.nameTakenInFolder(d.parentId, name, exceptId = d.id)) "That name is already used here" else null },
+            confirmLabel = "保存",
+            validate = { name -> if (data.nameTakenInFolder(d.parentId, name, exceptId = d.id)) "这个名称已被使用" else null },
             onConfirm = { name -> store.update { it.renameFolder(d.id, name) }; dialog = null },
             onDismiss = { dialog = null },
         )
         is LibraryDialog.RenameDeck -> TextInputDialog(
-            title = "Rename deck",
+            title = "重命名牌组",
             initial = d.name,
-            confirmLabel = "Save",
-            validate = { name -> if (data.nameTakenInFolder(d.folderId, name, exceptId = d.id)) "That name is already used here" else null },
+            confirmLabel = "保存",
+            validate = { name -> if (data.nameTakenInFolder(d.folderId, name, exceptId = d.id)) "这个名称已被使用" else null },
             onConfirm = { name -> store.update { it.renameDeck(d.id, name) }; dialog = null },
             onDismiss = { dialog = null },
         )
         is LibraryDialog.DeleteFolder -> ConfirmDialog(
-            title = "Delete “${d.name}”?",
-            message = "Everything inside it — folders, decks, and study progress — will be removed from this device.",
-            confirmLabel = "Delete",
+            title = "删除「${d.name}」？",
+            message = "其中的文件夹、牌组和学习进度将从设备上删除。",
+            confirmLabel = "删除",
             onConfirm = { store.update { it.deleteFolder(d.id) }; dialog = null },
             onDismiss = { dialog = null },
         )
         is LibraryDialog.ResetFolder -> ConfirmDialog(
-            title = "Reset progress?",
-            message = "Every card in “${d.name}”, including its sub-folders, will be treated as new again. Stars are kept.",
-            confirmLabel = "Reset",
+            title = "重置学习进度？",
+            message = "「${d.name}」及子文件夹中的卡片将重新按新卡安排，收藏会保留。",
+            confirmLabel = "重置",
             onConfirm = {
                 store.update { it.resetFolder(d.id) }
                 dialog = null
@@ -461,13 +460,13 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
         is LibraryDialog.DeleteSelected -> {
             val n = d.folderIds.size + d.deckIds.size
             val what = listOfNotNull(
-                d.folderIds.size.takeIf { it > 0 }?.let { "$it ${plural(it, "folder")}" },
-                d.deckIds.size.takeIf { it > 0 }?.let { "$it ${plural(it, "deck")}" },
-            ).joinToString(" and ")
+                d.folderIds.size.takeIf { it > 0 }?.let { "$it 个文件夹" },
+                d.deckIds.size.takeIf { it > 0 }?.let { "$it 个牌组" },
+            ).joinToString("和")
             ConfirmDialog(
-                title = "Delete $n ${plural(n, "item")}?",
-                message = "$what — and everything inside them, with study progress — will be removed from this device.",
-                confirmLabel = "Delete",
+                title = "删除 $n 项？",
+                message = "$what 及其内容和学习进度将从设备上删除。",
+                confirmLabel = "删除",
                 onConfirm = {
                     store.update { lib ->
                         val noFolders = d.folderIds.fold(lib) { acc, id -> acc.deleteFolder(id) }
@@ -480,9 +479,9 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
             )
         }
         is LibraryDialog.DeleteDeck -> ConfirmDialog(
-            title = "Delete “${d.name}”?",
-            message = "The deck and its study progress will be removed from this device.",
-            confirmLabel = "Delete",
+            title = "删除「${d.name}」？",
+            message = "此牌组及其学习进度将从设备上删除。",
+            confirmLabel = "删除",
             onConfirm = { store.update { it.deleteDeck(d.id) }; dialog = null },
             onDismiss = { dialog = null },
         )
@@ -497,21 +496,21 @@ fun studyCount(c: DeckCounts): Int = c.due + minOf(c.new, NEW_CARDS_PER_SESSION)
 
 /** "12 cards · 3 due · 5 new" — each part can be hidden in Settings. Null when nothing's left. */
 fun deckSubtitle(c: DeckCounts, settings: AppSettings): String? = buildList {
-    if (settings.showCardCount) add("${c.total} ${plural(c.total, "card")}")
-    if (settings.showDueCount && c.due > 0) add("${c.due} due")
-    if (settings.showNewCount && c.new > 0) add("${c.new} new")
+    if (settings.showCardCount) add("${c.total} 张卡片")
+    if (settings.showDueCount && c.due > 0) add("到期 ${c.due} 张")
+    if (settings.showNewCount && c.new > 0) add("新卡 ${c.new} 张")
 }.joinToString(" · ").ifEmpty { null }
 
 /** "1 folder · 7 decks · 116 cards · 3 due" (cards and due include sub-folders). */
 private fun folderSubtitle(data: LibraryData, folderId: String, c: DeckCounts, settings: AppSettings): String? {
     val folders = data.childFolders(folderId).size
     val decks = data.decksIn(folderId).size
-    if (folders == 0 && decks == 0) return "Empty"
+    if (folders == 0 && decks == 0) return "空"
     return buildList {
-        if (folders > 0) add("$folders ${plural(folders, "folder")}")
-        if (settings.showDeckCount && decks > 0) add("$decks ${plural(decks, "deck")}")
-        if (settings.showCardCount && c.total > 0) add("${c.total} ${plural(c.total, "card")}")
-        if (settings.showDueCount && c.due > 0) add("${c.due} due")
+        if (folders > 0) add("$folders 个文件夹")
+        if (settings.showDeckCount && decks > 0) add("$decks 个牌组")
+        if (settings.showCardCount && c.total > 0) add("${c.total} 张卡片")
+        if (settings.showDueCount && c.due > 0) add("到期 ${c.due} 张")
     }.joinToString(" · ").ifEmpty { null }
 }
 
@@ -520,12 +519,12 @@ private fun folderSubtitle(data: LibraryData, folderId: String, c: DeckCounts, s
 private fun ArrangeArrows(name: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (canUp) {
-            IconAction(R.drawable.ic_up, "Move $name up", boxSize = 40.dp, iconSize = 22.dp) { onMove(-1) }
+            IconAction(R.drawable.ic_up, "上移 $name", boxSize = 40.dp, iconSize = 22.dp) { onMove(-1) }
         } else {
             Spacer(Modifier.width(40.dp))
         }
         if (canDown) {
-            IconAction(R.drawable.ic_down, "Move $name down", boxSize = 40.dp, iconSize = 22.dp) { onMove(1) }
+            IconAction(R.drawable.ic_down, "下移 $name", boxSize = 40.dp, iconSize = 22.dp) { onMove(1) }
         } else {
             Spacer(Modifier.width(40.dp))
         }

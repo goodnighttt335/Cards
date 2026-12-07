@@ -71,17 +71,17 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
     }
 
     ScreenScaffold(
-        title = "Settings",
+        title = "设置",
         onBack = null,
-        actions = { IconAction(R.drawable.ic_info, "About Cards") { showAbout = true } },
+        actions = { IconAction(R.drawable.ic_info, "关于 Cards") { showAbout = true } },
     ) {
         // One row per item, and the scroll-bar arrows move two rows at a time, so nothing is
         // skipped over unseen.
         LazyColumnMMD(modifier = Modifier.fillMaxSize(), scrollStep = 2) {
-            item(key = "h-display") { SectionHeader("Display", Modifier.padding(top = 0.dp)) }
+            item(key = "h-display") { SectionHeader("显示", Modifier.padding(top = 0.dp)) }
             item(key = "dark") {
                 SwitchRow(
-                    title = "Dark mode",
+                    title = "深色模式",
                     subtitle = null,
                     checked = settings.darkMode,
                 ) { on -> settingsStore.update { it.copy(darkMode = on) } }
@@ -89,14 +89,14 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
             item(key = "display-size") {
                 Column {
                     TextMMD(
-                        text = "Display size",
+                        text = "界面大小",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = 10.dp, bottom = 8.dp),
                     )
-                    // −1 stands for "Custom", which keeps the current size and adds − / + below.
+                    // −1 stands for "自定义", which keeps the current size and adds − / + below.
                     Choice(
-                        options = listOf(100 to "Default", 115 to "Large", 130 to "Larger", -1 to "Custom"),
+                        options = listOf(100 to "默认", 115 to "大", 130 to "更大", -1 to "自定义"),
                         selected = if (settings.displayCustom) -1 else settings.displayScale,
                     ) { choice ->
                         settingsStore.update {
@@ -108,74 +108,74 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
                     }
                 }
             }
-            item(key = "h-text") { SectionHeader("Card text") }
+            item(key = "h-text") { SectionHeader("卡片文字") }
             item(key = "front") {
-                SizeChoice("Front", settings.frontSize) { size -> settingsStore.update { it.copy(frontSize = size) } }
+                SizeChoice("正面", settings.frontSize) { size -> settingsStore.update { it.copy(frontSize = size) } }
             }
             item(key = "back") {
-                SizeChoice("Back", settings.backSize) { size -> settingsStore.update { it.copy(backSize = size) } }
+                SizeChoice("反面", settings.backSize) { size -> settingsStore.update { it.copy(backSize = size) } }
             }
             item(key = "align") {
                 Column {
                     TextMMD(
-                        text = "Alignment",
+                        text = "对齐方式",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = 10.dp, bottom = 8.dp),
                     )
                     Choice(
-                        options = listOf(false to "Centered", true to "Left"),
+                        options = listOf(false to "居中", true to "左对齐"),
                         selected = settings.leftAlignCards,
                     ) { left -> settingsStore.update { it.copy(leftAlignCards = left) } }
                 }
             }
-            item(key = "h-double-tap") { SectionHeader("Double-tap") }
+            item(key = "h-double-tap") { SectionHeader("双击") }
             item(key = "double-tap") {
                 Column {
                     TextMMD(
-                        text = "Double-tap a folder or deck to open its cards in full screen, in:",
+                        text = "双击文件夹或牌组时，以全屏进入：",
                         fontSize = 16.sp,
                         lineHeight = 22.sp,
                         modifier = Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = 4.dp, bottom = 10.dp),
                     )
                     Choice(
-                        options = listOf(true to "Practice", false to "Study"),
+                        options = listOf(true to "练习", false to "学习"),
                         selected = settings.doubleTapPractice,
                     ) { practice -> settingsStore.update { it.copy(doubleTapPractice = practice) } }
                 }
             }
-            item(key = "h-study") { SectionHeader("Shuffle option") }
+            item(key = "h-study") { SectionHeader("随机顺序") }
             item(key = "shuffle") {
                 SwitchRow(
-                    title = "Shuffle cards",
-                    subtitle = "Mix up the order when studying a deck, a folder, or Starred.",
+                    title = "打乱卡片顺序",
+                    subtitle = "学习牌组、文件夹或收藏时打乱卡片顺序。",
                     checked = settings.shuffle,
                 ) { on -> settingsStore.update { it.copy(shuffle = on) } }
             }
             item(key = "show-shuffle") {
                 SwitchRow(
-                    title = "Show Shuffle button",
+                    title = "显示随机顺序按钮",
                     subtitle = null,
                     checked = settings.showShuffleButton,
                 ) { on -> settingsStore.update { it.copy(showShuffleButton = on) } }
             }
-            item(key = "h-buttons") { SectionHeader("Customization") }
+            item(key = "h-buttons") { SectionHeader("自定义设置") }
             item(key = "customize") {
                 Box(Modifier.fillMaxWidth().padding(start = ScreenPadding - 12.dp, end = ScreenPadding, top = 2.dp, bottom = 2.dp)) {
-                    SeeMoreLink("Customize further", bold = false) { nav.go(Route.Customize) }
+                    SeeMoreLink("更多自定义选项", bold = false) { nav.go(Route.Customize) }
                 }
             }
-            item(key = "h-nav") { SectionHeader("Navigation bar") }
+            item(key = "h-nav") { SectionHeader("导航栏") }
             item(key = "labels") {
                 SwitchRow(
-                    title = "Show labels",
+                    title = "显示文字标签",
                     subtitle = null,
                     checked = settings.showNavLabels,
                 ) { on -> settingsStore.update { it.copy(showNavLabels = on) } }
             }
             item(key = "nav-help") {
                 TextMMD(
-                    text = "Use the arrows to reorder. Switch items off to hide them. Home and Settings always stay.",
+                    text = "用箭头调整顺序。关闭开关可隐藏对应入口，首页和设置始终显示。",
                     fontSize = 14.sp,
                     modifier = Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = 4.dp, bottom = 8.dp),
                 )
@@ -204,14 +204,14 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
                 )
                 if (index < settings.tabOrder.lastIndex) DottedDivider()
             }
-            item(key = "h-backup") { SectionHeader("Backup") }
+            item(key = "h-backup") { SectionHeader("备份") }
             item(key = "backup-note") {
                 val last = settings.lastBackupAt
                 TextMMD(
                     text = if (last > 0) {
-                        "Last backup: " + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(last)) + "."
+                        "上次备份：" + java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(last)) + "."
                     } else {
-                        "Save every deck, in its folders, as one .zip. Import it on any device to bring everything back."
+                        "将全部牌组连同文件夹打包为 .zip，可在其他设备导入这些卡片。"
                     },
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
@@ -224,12 +224,12 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
                         TextMMD(text = it, fontSize = 14.sp, color = MutedText)
                         Spacer(Modifier.height(8.dp))
                     }
-                    PrimaryButton("Export all cards", importer::exportAll, enabled = !importer.busy)
+                    PrimaryButton("导出全部卡片", importer::exportAll, enabled = !importer.busy)
                 }
             }
             item(key = "backup-reminder") {
                 SwitchRow(
-                    title = "Backup reminder",
+                    title = "备份提醒",
                     subtitle = null,
                     checked = settings.backupReminder,
                 ) { on -> settingsStore.update { it.copy(backupReminder = on) } }
@@ -237,7 +237,7 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
             if (settings.backupReminder) {
                 item(key = "backup-often") {
                     Choice(
-                        options = listOf(14 to "Biweekly", 30 to "Monthly"),
+                        options = listOf(14 to "每两周", 30 to "每月"),
                         selected = settings.backupEveryDays,
                     ) { days -> settingsStore.update { it.copy(backupEveryDays = days) } }
                 }
@@ -324,12 +324,12 @@ private fun NavTabRow(
             modifier = Modifier.weight(1f),
         )
         if (canMoveUp) {
-            IconAction(R.drawable.ic_up, "Move ${tab.title} up", boxSize = 36.dp, iconSize = 20.dp) { onMove(-1) }
+            IconAction(R.drawable.ic_up, "上移${tab.title}", boxSize = 36.dp, iconSize = 20.dp) { onMove(-1) }
         } else {
             Spacer(Modifier.width(36.dp))
         }
         if (canMoveDown) {
-            IconAction(R.drawable.ic_down, "Move ${tab.title} down", boxSize = 36.dp, iconSize = 20.dp) { onMove(1) }
+            IconAction(R.drawable.ic_down, "下移${tab.title}", boxSize = 36.dp, iconSize = 20.dp) { onMove(1) }
         } else {
             Spacer(Modifier.width(36.dp))
         }
@@ -346,10 +346,10 @@ private fun NavTabRow(
 @Composable
 fun CustomizeScreen(settingsStore: SettingsStore, nav: Navigator) {
     val settings by settingsStore.settings.collectAsState()
-    ScreenScaffold(title = "Customization", subtitle = "Settings", onBack = nav::back) {
+    ScreenScaffold(title = "自定义设置", subtitle = "设置", onBack = nav::back) {
         LazyColumnMMD(modifier = Modifier.fillMaxSize(), scrollStep = 2) {
             item(key = "h-menu") {
-                IconSectionHeader("Study & Practice options") {
+                IconSectionHeader("学习与练习") {
                     Icon(
                         painter = painterResource(R.drawable.ic_play_filled),
                         contentDescription = null,
@@ -360,41 +360,41 @@ fun CustomizeScreen(settingsStore: SettingsStore, nav: Navigator) {
             }
             item(key = "show-play") {
                 SwitchRow(
-                    title = "Show ▷ button",
+                    title = "显示 ▷ 按钮",
                     subtitle = null,
                     checked = settings.showPlayButton,
                 ) { on -> settingsStore.update { it.copy(showPlayButton = on) } }
             }
             item(key = "play-home") {
                 SwitchRow(
-                    title = "Show ▷ button in Home",
+                    title = "在首页显示 ▷ 按钮",
                     subtitle = null,
                     checked = settings.showPlayOnHome,
                 ) { on -> settingsStore.update { it.copy(showPlayOnHome = on) } }
             }
             item(key = "menu-study") {
                 SwitchRow(
-                    title = "Show “Study” option in the ▷ menu",
+                    title = "在 ▷ 菜单显示「学习」",
                     subtitle = null,
                     checked = settings.menuStudy,
                 ) { on -> settingsStore.update { it.copy(menuStudy = on) } }
             }
             item(key = "menu-practice") {
                 SwitchRow(
-                    title = "Show “Practice” option in the ▷ menu",
+                    title = "在 ▷ 菜单显示「练习」",
                     subtitle = null,
                     checked = settings.menuPractice,
                 ) { on -> settingsStore.update { it.copy(menuPractice = on) } }
             }
             item(key = "tips-button") {
                 SwitchRow(
-                    title = "Show full-screen tips button",
+                    title = "显示全屏提示按钮",
                     subtitle = null,
                     checked = settings.showTipsButton,
                 ) { on -> settingsStore.update { it.copy(showTipsButton = on) } }
             }
             item(key = "h-full-screen") {
-                IconSectionHeader("Full-screen options") {
+                IconSectionHeader("全屏选项") {
                     Icon(
                         painter = painterResource(R.drawable.ic_fullscreen),
                         contentDescription = null,
@@ -405,7 +405,7 @@ fun CustomizeScreen(settingsStore: SettingsStore, nav: Navigator) {
             }
             item(key = "fs-note") {
                 TextMMD(
-                    text = "These buttons appear once the answer shows.",
+                    text = "这些按钮会在翻出答案后显示。",
                     fontSize = 15.sp,
                     lineHeight = 21.sp,
                     color = MutedText,
@@ -414,50 +414,50 @@ fun CustomizeScreen(settingsStore: SettingsStore, nav: Navigator) {
             }
             item(key = "fs-edit") {
                 SwitchRow(
-                    title = "Show Edit button",
+                    title = "显示编辑按钮",
                     subtitle = null,
                     checked = settings.fullScreenEdit,
                 ) { on -> settingsStore.update { it.copy(fullScreenEdit = on) } }
             }
             item(key = "fs-star") {
                 SwitchRow(
-                    title = "Show Star button",
+                    title = "显示收藏按钮",
                     subtitle = null,
                     checked = settings.fullScreenStar,
                 ) { on -> settingsStore.update { it.copy(fullScreenStar = on) } }
             }
             item(key = "fs-all-cards") {
                 SwitchRow(
-                    title = "Show All cards button",
+                    title = "显示全部卡片按钮",
                     subtitle = null,
                     checked = settings.fullScreenAllCards,
                 ) { on -> settingsStore.update { it.copy(fullScreenAllCards = on) } }
             }
-            item(key = "h-counts") { IconSectionHeader("Counts options") { NumberBadge() } }
+            item(key = "h-counts") { IconSectionHeader("数量显示") { NumberBadge() } }
             item(key = "show-cards") {
                 SwitchRow(
-                    title = "Show card counts",
+                    title = "显示卡片数量",
                     subtitle = null,
                     checked = settings.showCardCount,
                 ) { on -> settingsStore.update { it.copy(showCardCount = on) } }
             }
             item(key = "show-decks") {
                 SwitchRow(
-                    title = "Show deck counts",
+                    title = "显示牌组数量",
                     subtitle = null,
                     checked = settings.showDeckCount,
                 ) { on -> settingsStore.update { it.copy(showDeckCount = on) } }
             }
             item(key = "show-new") {
                 SwitchRow(
-                    title = "Show new-card counts",
+                    title = "显示新卡数量",
                     subtitle = null,
                     checked = settings.showNewCount,
                 ) { on -> settingsStore.update { it.copy(showNewCount = on) } }
             }
             item(key = "show-due") {
                 SwitchRow(
-                    title = "Show due-card counts",
+                    title = "显示到期卡片数量",
                     subtitle = null,
                     checked = settings.showDueCount,
                 ) { on -> settingsStore.update { it.copy(showDueCount = on) } }
@@ -538,46 +538,46 @@ private fun AboutDialog(onShowWelcome: () -> Unit, onDismiss: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Column {
                 TextMMD(text = "Cards", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                TextMMD(text = "Version ${BuildConfig.VERSION_NAME}", fontSize = 14.sp, color = MutedText)
+                TextMMD(text = "版本 ${BuildConfig.VERSION_NAME}", fontSize = 14.sp, color = MutedText)
             }
         }
         Spacer(Modifier.height(14.dp))
         TextMMD(
-            text = "Flashcards for calm, focused study, made for e-ink devices. Built with Mudita Mindful Design.",
+            text = "为墨水屏设计的专注学习闪卡，采用 Mudita Mindful Design。",
             fontSize = 16.sp,
             lineHeight = 22.sp,
         )
         Spacer(Modifier.height(10.dp))
         TextMMD(
-            text = "Your cards stay on this device. No accounts, no ads, no tracking.",
+            text = "卡片保存在本机，无需账号，没有广告或追踪。",
             fontSize = 16.sp,
             lineHeight = 22.sp,
         )
         Spacer(Modifier.height(16.dp))
-        TextMMD(text = "Open source on GitHub", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        TextMMD(text = "在 GitHub 查看源码", fontSize = 16.sp, fontWeight = FontWeight.Bold)
         TextMMD(
             text = AnnotatedString("github.com/mrgrtapk/Cards", SpanStyle(textDecoration = TextDecoration.Underline)),
             fontSize = 16.sp,
             modifier = Modifier
                 .padding(vertical = 4.dp)
-                .clickable(onClickLabel = "Open on GitHub") {
+                .clickable(onClickLabel = "在 GitHub 打开") {
                     // Hands the link to the phone's browser; Cards itself doesn't go online.
                     // No browser (e.g. some e-ink phones): copy the link instead.
                     try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_URL)))
                     } catch (e: ActivityNotFoundException) {
                         clipboard.setText(AnnotatedString(GITHUB_URL))
-                        linkNote = "No browser found, so the link was copied."
+                        linkNote = "找不到浏览器，链接已复制。"
                     }
                 },
         )
         linkNote?.let { TextMMD(text = it, fontSize = 14.sp, color = MutedText) }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.offset(x = (-12).dp)) {
-            SeeMoreLink("Show welcome tips", bold = false, onClick = onShowWelcome)
+            SeeMoreLink("查看新手提示", bold = false, onClick = onShowWelcome)
         }
         Spacer(Modifier.height(10.dp))
-        PrimaryButton("Done", onDismiss)
+        PrimaryButton("完成", onDismiss)
     }
 }
 

@@ -61,8 +61,8 @@ object DeckParser {
                 val f = front?.toString()?.trim().orEmpty()
                 val b = back?.toString()?.trim().orEmpty()
                 when {
-                    f.isEmpty() -> warnings += "$fileName line $blockStart: card has no question"
-                    b.isEmpty() -> warnings += "$fileName line $blockStart: \"${f.take(40)}\" has no answer (add an A: line)"
+                    f.isEmpty() -> warnings += "$fileName 第 $blockStart 行：卡片缺少正面"
+                    b.isEmpty() -> warnings += "$fileName 第 $blockStart 行：「${f.take(40)}」缺少答案（请添加 A: 行）"
                     else -> cards += f to b
                 }
             }
@@ -101,7 +101,7 @@ object DeckParser {
                     field = 2
                 }
 
-                aMatch != null -> warnings += "$fileName line $lineNo: A: line without a Q: line above it"
+                aMatch != null -> warnings += "$fileName 第 $lineNo 行：A: 前面缺少 Q:"
 
                 // A one-line card right after an answer (no blank line in between).
                 field == 2 && t.contains("::") -> {
@@ -135,12 +135,12 @@ object DeckParser {
             }
             t.contains('\t') -> t.substringBefore('\t').trim() to t.substringAfter('\t').trim()
             else -> {
-                warnings += "$fileName line $lineNo skipped: \"${t.take(40)}\" (no :: or Q:/A:)"
+                warnings += "$fileName 第 $lineNo 行已跳过：「${t.take(40)}」缺少 :: 或 Q:/A:"
                 return
             }
         }
         if (pair.first.isEmpty() || pair.second.isEmpty()) {
-            warnings += "$fileName line $lineNo skipped: one side of the card is empty"
+            warnings += "$fileName 第 $lineNo 行已跳过：卡片有一面为空"
         } else {
             cards += pair
         }
@@ -162,7 +162,7 @@ object DeckParser {
                 cells[0].lowercase() in FRONT_HEADERS && cells[1].lowercase() in BACK_HEADERS
             ) return@forEachIndexed
             if (cells.size < 2 || cells[0].isEmpty() || cells[1].isEmpty()) {
-                warnings += "$fileName row ${i + 1} skipped: needs text in the first two columns"
+                warnings += "$fileName 第 ${i + 1} 行已跳过：前两列都需要填写文字"
             } else {
                 cards += cells[0] to cells[1]
             }

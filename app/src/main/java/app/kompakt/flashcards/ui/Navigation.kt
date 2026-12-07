@@ -236,23 +236,23 @@ fun FlashcardsRoot(store: LibraryStore, settingsStore: SettingsStore) {
             settingsStore.update { it.copy(backupPromptAt = System.currentTimeMillis()) }
         }
         DialogFrame(onDismiss = later) {
-            TextMMD(text = "Time for a backup?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            TextMMD(text = "要备份卡片吗？", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
             TextMMD(
-                text = "It's been over ${if (settings.backupEveryDays <= 14) "two weeks" else "a month"} since you saved a copy of your cards. Export them as one .zip and keep it somewhere safe — on this device, a computer, or a cloud drive.",
+                text = "距离上次备份卡片已超过${if (settings.backupEveryDays <= 14) "两周" else "一个月"}。可以导出为 .zip，保存在本机、电脑或云盘。",
                 fontSize = 15.sp,
                 lineHeight = 21.sp,
             )
             Spacer(Modifier.height(18.dp))
-            PrimaryButton("Export all cards", {
+            PrimaryButton("导出全部卡片", {
                 later()
                 backupImporter.exportAll()
             })
             Spacer(Modifier.height(10.dp))
-            SecondaryButton("Not now", later)
+            SecondaryButton("暂不", later)
             Spacer(Modifier.height(6.dp))
             TextMMD(
-                text = "You can turn this reminder off in Settings.",
+                text = "可在设置中关闭此提醒。",
                 fontSize = 13.sp,
                 color = MutedText,
                 textAlign = TextAlign.Center,
@@ -303,19 +303,19 @@ fun NewItemFlow(
     val data by store.data.collectAsState()
     when (kind) {
         null -> ActionsDialog(
-            title = "New",
+            title = "新建",
             actions = listOf(
-                "Card" to onNewCard,
-                "Deck" to { kind = "deck" },
-                "Folder" to { kind = "folder" },
+                "卡片" to onNewCard,
+                "牌组" to { kind = "deck" },
+                "文件夹" to { kind = "folder" },
             ),
             onDismiss = onDismiss,
         )
         "folder" -> TextInputDialog(
-            title = "New folder",
+            title = "新建文件夹",
             initial = "",
-            confirmLabel = "Create",
-            validate = { name -> if (data.nameTakenInFolder(parentId, name)) "That name is already used here" else null },
+            confirmLabel = "创建",
+            validate = { name -> if (data.nameTakenInFolder(parentId, name)) "这个名称已被使用" else null },
             onConfirm = { name ->
                 store.update { it.addFolder(parentId, name) }
                 onDismiss()
@@ -323,10 +323,10 @@ fun NewItemFlow(
             onDismiss = onDismiss,
         )
         else -> TextInputDialog(
-            title = "New deck",
+            title = "新建牌组",
             initial = "",
-            confirmLabel = "Create",
-            validate = { name -> if (data.nameTakenInFolder(parentId, name)) "That name is already used here" else null },
+            confirmLabel = "创建",
+            validate = { name -> if (data.nameTakenInFolder(parentId, name)) "这个名称已被使用" else null },
             onConfirm = { name ->
                 val deck = store.updateAndGet { it.addDeck(parentId, name) }
                 onCreatedDeck(deck.id)

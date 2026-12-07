@@ -85,7 +85,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     var studied by remember { mutableIntStateOf(0) }
     var editingCardId by remember { mutableStateOf<String?>(null) }
     var choosingCard by remember { mutableStateOf(false) }
-    // Every step forward (rate, skip, jump) is remembered so "Previous card" can undo it:
+    // Every step forward (rate, skip, jump) is remembered so "上一张" can undo it:
     // the line of cards goes back to how it was, and a rating is taken back.
     var history by remember { mutableStateOf(listOf<Step>()) }
 
@@ -143,7 +143,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
         return
     }
 
-    // "Go to card": every card in this session's decks, fronts only.
+    // "跳转到卡片": every card in this session's decks, fronts only.
     if (choosingCard) {
         BackHandler { choosingCard = false }
         val scope = route.cardIds?.mapNotNull { id -> data.cards.firstOrNull { it.id == id } }
@@ -173,7 +173,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
 
     fun next(card: Card) {
         when {
-            revealed -> rate(card, Rating.GOOD) // "Good" in Study, "Got it" in Practice
+            revealed -> rate(card, Rating.GOOD) // "记得" in Study, "会了" in Practice
             left > 1 -> {
                 record(Step(cardId = card.id, queueBefore = queue))
                 queue = queue.drop(1) + card.id
@@ -206,13 +206,13 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                     // All three appear only once the answer shows; the question side
                     // shows just the regular-view button.
                     if (settings.fullScreenEdit && revealed) {
-                        IconAction(R.drawable.ic_edit, "Edit card") { editingCardId = current.id }
+                        IconAction(R.drawable.ic_edit, "编辑卡片") { editingCardId = current.id }
                     }
                     if (settings.fullScreenStar && revealed) {
                         StarButton(current.starred) { store.update { it.toggleStar(current.id) } }
                     }
                     if (settings.fullScreenAllCards && revealed) {
-                        IconAction(R.drawable.ic_list, "Go to a card") { choosingCard = true }
+                        IconAction(R.drawable.ic_list, "跳转到卡片") { choosingCard = true }
                     }
                 },
                 onMiddle = { if (!revealed) revealed = true },
@@ -228,17 +228,17 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     }
 
     ScreenScaffold(
-        title = if (current != null) "$left left" else route.title,
+        title = if (current != null) "剩余 $left 张" else route.title,
         onBack = nav::back,
         backIcon = R.drawable.ic_close,
         actions = {
             if (current != null) {
                 if (revealed) {
-                    IconAction(R.drawable.ic_edit, "Edit card") { editingCardId = current.id }
+                    IconAction(R.drawable.ic_edit, "编辑卡片") { editingCardId = current.id }
                 }
                 StarButton(current.starred) { store.update { it.toggleStar(current.id) } }
-                IconAction(R.drawable.ic_list, "Go to a card") { choosingCard = true }
-                IconAction(R.drawable.ic_fullscreen, "Full screen") {
+                IconAction(R.drawable.ic_list, "跳转到卡片") { choosingCard = true }
+                IconAction(R.drawable.ic_fullscreen, "全屏") {
                     settingsStore.update { it.copy(studyFullScreen = true) }
                 }
             }
@@ -276,7 +276,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // Previous card: step back to the card before, undoing its rating.
                     SecondaryButton(
-                        text = "Previous card",
+                        text = "上一张",
                         enabled = history.isNotEmpty(),
                         icon = R.drawable.ic_back,
                         compact = true,
@@ -285,7 +285,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                     )
                     // Skip: send this card to the back of the line without rating it.
                     SecondaryButton(
-                        text = "Skip",
+                        text = "跳过",
                         enabled = left > 1,
                         compact = true,
                         modifier = Modifier.weight(1f),
@@ -296,22 +296,22 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                PrimaryButton("Show answer", { revealed = true })
+                PrimaryButton("显示答案", { revealed = true })
             } else if (route.practice) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RateButton("Again", null, filled = false) { rate(current, Rating.AGAIN) }
-                    RateButton("Got it", null, filled = true) { rate(current, Rating.GOOD) }
+                    RateButton("重来", null, filled = false) { rate(current, Rating.AGAIN) }
+                    RateButton("会了", null, filled = true) { rate(current, Rating.GOOD) }
                 }
             } else {
                 val now = remember(current.id) { System.currentTimeMillis() }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RateButton("Again", fsrs.previewLabel(current.review, Rating.AGAIN, now), filled = false) {
+                    RateButton("重来", fsrs.previewLabel(current.review, Rating.AGAIN, now), filled = false) {
                         rate(current, Rating.AGAIN)
                     }
-                    RateButton("Good", fsrs.previewLabel(current.review, Rating.GOOD, now), filled = true) {
+                    RateButton("记得", fsrs.previewLabel(current.review, Rating.GOOD, now), filled = true) {
                         rate(current, Rating.GOOD)
                     }
-                    RateButton("Easy", fsrs.previewLabel(current.review, Rating.EASY, now), filled = false) {
+                    RateButton("很熟", fsrs.previewLabel(current.review, Rating.EASY, now), filled = false) {
                         rate(current, Rating.EASY)
                     }
                 }
@@ -377,7 +377,7 @@ private fun FullScreenCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             actions()
-            IconAction(R.drawable.ic_fullscreen_exit, "Regular view", onClick = onExit)
+            IconAction(R.drawable.ic_fullscreen_exit, "普通视图", onClick = onExit)
         }
     }
 }
@@ -421,9 +421,9 @@ fun StudyTipsDialog(practice: Boolean?, onOkay: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             TextMMD(
                 text = when (practice) {
-                    true -> "Practicing in full screen"
-                    false -> "Studying in full screen"
-                    null -> "Full-screen tips"
+                    true -> "全屏练习"
+                    false -> "全屏学习"
+                    null -> "全屏操作提示"
                 },
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
@@ -431,20 +431,20 @@ fun StudyTipsDialog(practice: Boolean?, onOkay: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         TextMMD(
-            text = "Cards open full screen, with nothing but the card in view.",
+            text = "全屏模式只显示当前卡片。",
             fontSize = 15.sp,
             lineHeight = 21.sp,
         )
         Spacer(Modifier.height(14.dp))
-        TipLine("Middle", "show the answer")
-        TipLine("Right side", "next card")
-        TipLine("Left side", "previous card")
+        TipLine("屏幕中央", "显示答案")
+        TipLine("屏幕右侧", "下一张")
+        TipLine("屏幕左侧", "上一张")
         Spacer(Modifier.height(6.dp))
         TextMMD(
             text = when (practice) {
-                true -> "Moving on after seeing the answer counts as “Got it.”"
-                false -> "Moving on after seeing the answer counts as “Good.” For Again or Easy, use the regular view."
-                null -> "Moving on after seeing the answer counts as “Good” in Study and “Got it” in Practice. For Again or Easy, use the regular view."
+                true -> "看到答案后直接翻页，会标记为「会了」。"
+                false -> "看到答案后直接翻页，会标记为「记得」。要选「重来」或「很熟」，请切到普通视图。"
+                null -> "看到答案后直接翻页，学习模式会记为「记得」，练习模式会记为「会了」。要选「重来」或「很熟」，请切到普通视图。"
             },
             fontSize = 15.sp,
             lineHeight = 21.sp,
@@ -459,18 +459,18 @@ fun StudyTipsDialog(practice: Boolean?, onOkay: () -> Unit) {
             )
             Spacer(Modifier.width(10.dp))
             TextMMD(
-                text = "The corner button switches to the regular view, with buttons, the star, editing, and the card list.",
+                text = "点角落按钮切到普通视图，可使用收藏、编辑和卡片列表等功能。",
                 fontSize = 15.sp,
                 lineHeight = 21.sp,
                 modifier = Modifier.weight(1f),
             )
         }
         Spacer(Modifier.height(18.dp))
-        PrimaryButton("Okay", onOkay)
+        PrimaryButton("知道了", onOkay)
     }
 }
 
-/** "Middle — show the answer": a bold zone name and what tapping it does. */
+/** "点屏幕中央显示答案": a bold zone name and what tapping it does. */
 @Composable
 private fun TipLine(zone: String, action: String) {
     Row(Modifier.padding(bottom = 6.dp)) {
@@ -530,7 +530,7 @@ private fun CardFace(
                 enabled = !revealed,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClickLabel = "Show answer",
+                onClickLabel = "显示答案",
                 onClick = onReveal,
             ),
     ) {
@@ -610,38 +610,38 @@ private fun Finished(data: LibraryData, route: Route.Study, studied: Int, onMore
     val next = remember(data) { data.nextDue(route.deckIds) }
 
     val message = when {
-        studied == 0 && route.practice -> "This deck has no cards yet."
-        studied == 0 -> "Nothing is due right now."
-        else -> "You went through $studied ${if (studied == 1) "card" else "cards"}."
+        studied == 0 && route.practice -> "这个牌组还没有卡片。"
+        studied == 0 -> "目前没有到期卡片。"
+        else -> "已完成 $studied 张卡片。"
     }
     val nextLine = if (!route.practice && !moreAvailable && next != null && next > now) {
-        "Next review in ${Fsrs.formatInterval(next - now)}."
+        "${Fsrs.formatInterval(next - now)}后复习。"
     } else ""
 
     EmptyState(
-        title = if (studied > 0) "Well done!" else "All caught up",
+        title = if (studied > 0) "练习完成！" else "学习完成",
         message = listOf(message, nextLine).filter { it.isNotEmpty() }.joinToString("\n"),
     ) {
         if (moreAvailable) {
-            PrimaryButton("Keep going · ${studyCount(remaining)}", onMore)
+            PrimaryButton("继续学习 · ${studyCount(remaining)}", onMore)
             Spacer(Modifier.height(12.dp))
-            SecondaryButton("Done", onDone)
+            SecondaryButton("完成", onDone)
         } else if (route.practice && studied > 0) {
-            PrimaryButton("Practice again", onMore)
+            PrimaryButton("再练一次", onMore)
             Spacer(Modifier.height(12.dp))
-            SecondaryButton("Done", onDone)
+            SecondaryButton("完成", onDone)
         } else {
-            PrimaryButton("Done", onDone)
+            PrimaryButton("完成", onDone)
         }
     }
 }
 
-/** "Go to card": the fronts of every card in the session; tap one to study it next. */
+/** "跳转到卡片": the fronts of every card in the session; tap one to study it next. */
 @Composable
 private fun CardPicker(cards: List<Card>, currentId: String?, onPick: (String) -> Unit, onClose: () -> Unit) {
     ScreenScaffold(
-        title = "Go to card",
-        titleSuffix = "${cards.size} ${if (cards.size == 1) "card" else "cards"}",
+        title = "跳转到卡片",
+        titleSuffix = "${cards.size} 张卡片",
         onBack = onClose,
         backIcon = R.drawable.ic_close,
     ) {
@@ -649,7 +649,7 @@ private fun CardPicker(cards: List<Card>, currentId: String?, onPick: (String) -
             itemsIndexed(cards, key = { _, c -> c.id }) { index, card ->
                 ListRow(
                     title = RichText.plain(card.front).replace('\n', ' '),
-                    subtitle = if (card.id == currentId) "Showing now" else null,
+                    subtitle = if (card.id == currentId) "当前卡片" else null,
                     bold = card.id == currentId,
                     titleSize = 17,
                     onClick = { onPick(card.id) },

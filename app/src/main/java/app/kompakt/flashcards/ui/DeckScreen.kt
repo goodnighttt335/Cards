@@ -8,7 +8,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import app.kompakt.flashcards.core.plural
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -81,20 +80,20 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
             if (settings.showShuffleButton) {
                 IconAction(
                     R.drawable.ic_shuffle,
-                    if (settings.shuffle) "Shuffle is on" else "Shuffle is off",
+                    if (settings.shuffle) "已开启随机顺序" else "已关闭随机顺序",
                     selected = settings.shuffle,
                 ) { settingsStore.update { it.copy(shuffle = !it.shuffle) } }
             }
             // Full-screen tips, just before ⋮ (can be hidden in Settings › Customize).
             if (settings.showTipsButton) {
-                IconAction(R.drawable.ic_fullscreen, "Full-screen tips") { showTips = true }
+                IconAction(R.drawable.ic_fullscreen, "全屏操作提示") { showTips = true }
             }
             OverflowMenu(
                 listOf(
-                    "Rename deck" to { dialog = DeckDialog.RENAME },
-                    "Move deck" to { nav.go(Route.MoveItem(deckIds = setOf(deckId))) },
-                    "Reset progress" to { dialog = DeckDialog.RESET },
-                    "Delete deck" to { dialog = DeckDialog.DELETE },
+                    "重命名牌组" to { dialog = DeckDialog.RENAME },
+                    "移动牌组" to { nav.go(Route.MoveItem(deckIds = setOf(deckId))) },
+                    "重置进度" to { dialog = DeckDialog.RESET },
+                    "删除牌组" to { dialog = DeckDialog.DELETE },
                 ),
             )
         },
@@ -114,13 +113,13 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(30.dp))
                     TextMMD(text = c.total.toString(), fontSize = 52.sp, lineHeight = 56.sp, fontWeight = FontWeight.Bold)
-                    TextMMD(text = plural(c.total, "card"), fontSize = 17.sp)
+                    TextMMD(text = "张卡片", fontSize = 17.sp)
                     Spacer(Modifier.height(8.dp))
                     TextMMD(
                         text = buildList {
-                            add("$starred starred")
-                            if (settings.showDueCount) add("${c.due} due")
-                            if (settings.showNewCount) add("${c.new} new")
+                            add("收藏 $starred 张")
+                            if (settings.showDueCount) add("到期 ${c.due} 张")
+                            if (settings.showNewCount) add("新卡 ${c.new} 张")
                         }.joinToString(" · "),
                         fontSize = 14.sp,
                         color = MutedText,
@@ -132,7 +131,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                         // Study follows the All / Due / New / Starred choice too.
                         val n = studyCount(data.counts(setOf(deckId), settings.practiceFilters, now))
                         PrimaryButton(
-                            text = if (n > 0) "Study · $n" else "Nothing to study",
+                            text = if (n > 0) "学习 · $n" else "目前没有要学习的卡片",
                             enabled = n > 0,
                             icon = if (n > 0) R.drawable.ic_play_filled else null,
                             onClick = { nav.go(Route.Study(setOf(deckId), deck.name, practice = false, filters = settings.practiceFilters)) },
@@ -141,7 +140,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                         if (next != null) {
                             Spacer(Modifier.height(6.dp))
                             TextMMD(
-                                text = "Next review in ${Fsrs.formatInterval(next - now)}",
+                                text = "${Fsrs.formatInterval(next - now)}后复习",
                                 fontSize = 14.sp,
                                 color = MutedText,
                                 textAlign = TextAlign.Center,
@@ -158,9 +157,9 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                         if (settings.menuStudy) Spacer(Modifier.height(10.dp))
                         val icon = R.drawable.ic_play_filled
                         if (settings.menuStudy) {
-                            SecondaryButton("Practice · $practiceN", start, enabled = practiceN > 0, icon = icon)
+                            SecondaryButton("练习 · $practiceN", start, enabled = practiceN > 0, icon = icon)
                         } else {
-                            PrimaryButton("Practice · $practiceN", start, enabled = practiceN > 0, icon = icon)
+                            PrimaryButton("练习 · $practiceN", start, enabled = practiceN > 0, icon = icon)
                         }
                     }
                     // Which cards Study and Practice use; the grey words name whichever is shown.
@@ -168,9 +167,9 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                         Spacer(Modifier.height(4.dp))
                         PracticeFilterPicker(
                             prefix = when {
-                                settings.menuStudy && settings.menuPractice -> "Studying or practicing"
-                                settings.menuStudy -> "Studying"
-                                else -> "Practicing"
+                                settings.menuStudy && settings.menuPractice -> "学习或练习"
+                                settings.menuStudy -> "学习"
+                                else -> "练习"
                             },
                             filters = settings.practiceFilters,
                             count = { f ->
@@ -189,9 +188,9 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                 // The cards themselves stay a tap away, so the answers aren't in view here.
                 Box(Modifier.padding(top = 24.dp, bottom = 16.dp)) {
                     if (cards.isEmpty()) {
-                        TextMMD(text = "No cards yet", fontSize = 17.sp, color = MutedText)
+                        TextMMD(text = "还没有卡片", fontSize = 17.sp, color = MutedText)
                     } else {
-                        SeeMoreLink("See all cards") { nav.go(Route.AllCards(deckId)) }
+                        SeeMoreLink("查看全部卡片") { nav.go(Route.AllCards(deckId)) }
                     }
                 }
             }
@@ -203,56 +202,56 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
     // The first time a deck page opens: what Study and Practice each do.
     if (!settings.seenModesTips && (settings.menuStudy || settings.menuPractice)) {
         DialogFrame(onDismiss = { settingsStore.update { it.copy(seenModesTips = true) } }) {
-            TextMMD(text = "Study or Practice?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            TextMMD(text = "学习和练习有什么区别？", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
-            TextMMD(text = "Study", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            TextMMD(text = "学习", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             TextMMD(
-                text = "Shows the cards that are due, plus new ones. How you rate each card — Again, Good, or Easy — decides when you'll see it next, spacing reviews out so you remember them longer.",
+                text = "学习模式会显示到期卡片和新卡。你选择「重来」「记得」或「很熟」，系统会据此安排下次复习。",
                 fontSize = 15.sp,
                 lineHeight = 21.sp,
             )
             Spacer(Modifier.height(12.dp))
-            TextMMD(text = "Practice", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            TextMMD(text = "练习", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             TextMMD(
-                text = "Goes through any cards, whenever you like, and never changes your study schedule — good for cramming or a quick review.",
+                text = "练习模式可以随时刷卡，不影响复习计划，适合快速过一遍。",
                 fontSize = 15.sp,
                 lineHeight = 21.sp,
             )
             Spacer(Modifier.height(12.dp))
             TextMMD(
-                text = "Tap the line under the buttons to choose which cards: all of them, or any mix of due, new, and starred.",
+                text = "点按钮下方的选项，可选全部卡片，或按到期、新卡、收藏筛选。",
                 fontSize = 15.sp,
                 lineHeight = 21.sp,
                 color = MutedText,
             )
             Spacer(Modifier.height(18.dp))
-            PrimaryButton("Okay", { settingsStore.update { it.copy(seenModesTips = true) } })
+            PrimaryButton("知道了", { settingsStore.update { it.copy(seenModesTips = true) } })
         }
     }
 
     when (dialog) {
         null -> Unit
         DeckDialog.RENAME -> TextInputDialog(
-            title = "Rename deck",
+            title = "重命名牌组",
             initial = deck.name,
-            confirmLabel = "Save",
+            confirmLabel = "保存",
             validate = { name ->
-                if (data.nameTakenInFolder(deck.folderId, name, exceptId = deck.id)) "That name is already used here" else null
+                if (data.nameTakenInFolder(deck.folderId, name, exceptId = deck.id)) "这个名称已被使用" else null
             },
             onConfirm = { name -> store.update { it.renameDeck(deckId, name) }; dialog = null },
             onDismiss = { dialog = null },
         )
         DeckDialog.RESET -> ConfirmDialog(
-            title = "Reset progress?",
-            message = "All cards in “${deck.name}” will be treated as new again.",
-            confirmLabel = "Reset",
+            title = "重置学习进度？",
+            message = "「${deck.name}」中的卡片将重新按新卡安排。",
+            confirmLabel = "重置",
             onConfirm = { store.update { it.resetDeck(deckId) }; dialog = null },
             onDismiss = { dialog = null },
         )
         DeckDialog.DELETE -> ConfirmDialog(
-            title = "Delete “${deck.name}”?",
-            message = "The deck and its study progress will be removed from this device.",
-            confirmLabel = "Delete",
+            title = "删除「${deck.name}」？",
+            message = "此牌组及其学习进度将从设备上删除。",
+            confirmLabel = "删除",
             onConfirm = {
                 dialog = null
                 store.update { it.deleteDeck(deckId) }

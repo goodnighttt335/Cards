@@ -8,7 +8,7 @@ android {
     compileSdk 37
 
     defaultConfig {
-        applicationId "app.cardsapp.cards"
+        applicationId "app.cardsapp.cards.zhcn"
         minSdk 29
         targetSdk 37
         versionCode 8

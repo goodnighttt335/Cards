@@ -5,16 +5,16 @@ import app.kompakt.flashcards.core.PracticeFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-enum class TextSize(val label: String) { SMALL("Small"), MEDIUM("Medium"), LARGE("Large") }
+enum class TextSize(val label: String) { SMALL("小"), MEDIUM("中"), LARGE("大") }
 
 /** Items in the bottom navigation strip. Home and Settings can't be hidden. */
 enum class NavTab(val label: String, val hideable: Boolean) {
-    LIBRARY("Home", false),
-    STARRED("Starred", true),
-    NEW("New", true),
-    SEARCH("Search", true),
-    SYNC("Sync", true),
-    SETTINGS("Settings", false),
+    LIBRARY("首页", false),
+    STARRED("收藏", true),
+    NEW("新建", true),
+    SEARCH("搜索", true),
+    SYNC("同步", true),
+    SETTINGS("设置", false),
 }
 
 data class AppSettings(
@@ -36,9 +36,9 @@ data class AppSettings(
     val showPlayButton: Boolean = true,
     /** The ▷ menu on the Home page too. */
     val showPlayOnHome: Boolean = true,
-    /** "Study" inside the ▷ menu. */
+    /** "学习" inside the ▷ menu. */
     val menuStudy: Boolean = true,
-    /** "Practice" (and its All / Due / New / Starred choices) inside the ▷ menu. */
+    /** "练习" (and its All / Due / New / Starred choices) inside the ▷ menu. */
     val menuPractice: Boolean = true,
     /** The full-screen tips button in a deck page's top bar. */
     val showTipsButton: Boolean = true,
@@ -60,7 +60,7 @@ data class AppSettings(
     val leftAlignCards: Boolean = false,
     /** Display size: 100 = the device's normal size; 115 / 130 make everything in Cards larger. */
     val displayScale: Int = 100,
-    /** Display size is "Custom": [displayScale] was fine-tuned with − and +. */
+    /** Display size is "自定义": [displayScale] was fine-tuned with − and +. */
     val displayCustom: Boolean = false,
     /** Full screen: also show the Edit (after the answer), Star, and All cards buttons. */
     val fullScreenEdit: Boolean = false,
@@ -70,13 +70,13 @@ data class AppSettings(
     val seededExamples: Boolean = false,
     /** The full-screen how-to has been shown before a first Practice session. */
     val seenPracticeTips: Boolean = false,
-    /** The "Study or Practice?" note on a deck page has been shown. */
+    /** The "学习和练习有什么区别？" note on a deck page has been shown. */
     val seenModesTips: Boolean = false,
     /** A gentle prompt to export a backup every [backupEveryDays] days. */
     val backupReminder: Boolean = true,
     /** 14 (every two weeks) or 30 (monthly). */
     val backupEveryDays: Int = 30,
-    /** When "Export all cards" last saved a backup (0 = never). */
+    /** When "导出全部卡片" last saved a backup (0 = never). */
     val lastBackupAt: Long = 0,
     /** When the backup reminder was last shown (or first counted from). */
     val backupPromptAt: Long = 0,

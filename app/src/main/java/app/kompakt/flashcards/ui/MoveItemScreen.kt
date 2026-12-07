@@ -37,8 +37,8 @@ import com.mudita.mmd.components.lazy.LazyColumnMMD
 import com.mudita.mmd.components.text.TextMMD
 
 /**
- * "Move deck" / "Move folder" / moving a selection: browse to a folder (or Home) and tap
- * "Move here". Everything being moved comes from the same place.
+ * "移动牌组" / "移动文件夹" / moving a selection: browse to a folder (or Home) and tap
+ * "移到这里". Everything being moved comes from the same place.
  */
 @Composable
 fun MoveItemScreen(store: LibraryStore, deckIds: Set<String>, folderIds: Set<String>, nav: Navigator) {
@@ -50,7 +50,7 @@ fun MoveItemScreen(store: LibraryStore, deckIds: Set<String>, folderIds: Set<Str
         return
     }
     val count = decks.size + folders.size
-    val label = if (count == 1) "“${decks.firstOrNull()?.name ?: folders.first().name}”" else "$count items"
+    val label = if (count == 1) "“${decks.firstOrNull()?.name ?: folders.first().name}”" else "$count 项"
     val currentParent = decks.firstOrNull()?.folderId ?: folders.firstOrNull()?.parentId
 
     var browsingId by remember { mutableStateOf(currentParent) }
@@ -66,9 +66,9 @@ fun MoveItemScreen(store: LibraryStore, deckIds: Set<String>, folderIds: Set<Str
             data.decksIn(browsing).any { it.id !in movingIds && it.name.equals(name.trim(), ignoreCase = true) }
     }
     val problem = when {
-        browsing == currentParent -> if (count == 1) "It's already here." else "They're already here."
-        folders.any { !data.canMoveFolderInto(it.id, browsing) } -> "A folder can't go inside itself."
-        clash != null -> "Something named “$clash” is already here."
+        browsing == currentParent -> if (count == 1) "已经在这里了。" else "这些项目已经在这里了。"
+        folders.any { !data.canMoveFolderInto(it.id, browsing) } -> "无法将文件夹移到自身内部。"
+        clash != null -> "此处已有名为「$clash」的项目。"
         else -> null
     }
 
@@ -78,16 +78,16 @@ fun MoveItemScreen(store: LibraryStore, deckIds: Set<String>, folderIds: Set<Str
     BackHandler { up() }
 
     ScreenScaffold(
-        title = "Move $label to…",
-        subtitle = (listOf("Home") + data.folderChain(browsing).map { it.name }).joinToString(" / "),
+        title = "将 $label 移到…",
+        subtitle = (listOf("首页") + data.folderChain(browsing).map { it.name }).joinToString(" / "),
         onBack = ::up,
         backIcon = if (here == null) R.drawable.ic_close else R.drawable.ic_back,
     ) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (subfolders.isEmpty()) {
                 EmptyState(
-                    title = "No folders here",
-                    message = "Move it here, or make a new folder for it.",
+                    title = "这里还没有文件夹",
+                    message = "可以移到这里，也可以先新建文件夹。",
                 )
             } else {
                 LazyColumnMMD(modifier = Modifier.fillMaxSize(), scrollStep = 1) {
@@ -115,7 +115,7 @@ fun MoveItemScreen(store: LibraryStore, deckIds: Set<String>, folderIds: Set<Str
                 Spacer(Modifier.height(10.dp))
             }
             PrimaryButton(
-                text = "Move here",
+                text = "移到这里",
                 enabled = problem == null,
                 onClick = {
                     store.update { lib ->
@@ -126,16 +126,16 @@ fun MoveItemScreen(store: LibraryStore, deckIds: Set<String>, folderIds: Set<Str
                 },
             )
             Spacer(Modifier.height(10.dp))
-            SecondaryButton("New folder here", { newFolder = true })
+            SecondaryButton("在此新建文件夹", { newFolder = true })
         }
     }
 
     if (newFolder) {
         TextInputDialog(
-            title = "New folder",
+            title = "新建文件夹",
             initial = "",
-            confirmLabel = "Create",
-            validate = { n -> if (data.nameTakenInFolder(browsing, n)) "That name is already used here" else null },
+            confirmLabel = "创建",
+            validate = { n -> if (data.nameTakenInFolder(browsing, n)) "这个名称已被使用" else null },
             onConfirm = { n ->
                 newFolder = false
                 store.update { it.addFolder(browsing, n) }

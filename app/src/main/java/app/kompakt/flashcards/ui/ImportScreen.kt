@@ -72,7 +72,7 @@ class Importer internal constructor(
     private val store: LibraryStore,
     private val scope: CoroutineScope,
 ) {
-    /** Called after "Export all cards" saves successfully (to remember the backup date). */
+    /** Called after "导出全部卡片" saves successfully (to remember the backup date). */
     internal var onExported: () -> Unit = {}
     var report by mutableStateOf<ImportReport?>(null)
         private set
@@ -103,11 +103,11 @@ class Importer internal constructor(
         time = System.currentTimeMillis()
     }
 
-    internal fun importFiles(uris: List<Uri>) = run("Couldn't read those files.") {
+    internal fun importFiles(uris: List<Uri>) = run("无法读取所选文件。") {
         store.importFiles(FolderImport.readFiles(context, uris))
     }
 
-    fun importFolder(uri: Uri) = run("Couldn't read that folder.") {
+    fun importFolder(uri: Uri) = run("无法读取所选文件夹。") {
         store.importFiles(FolderImport.read(context, uri))
     }
 
@@ -128,9 +128,9 @@ class Importer internal constructor(
             busy = false
             if (ok) onExported()
             exportNote = if (ok) {
-                "Saved all cards to “${FolderImport.displayName(context, uri) ?: "Cards.zip"}”."
+                "已将全部卡片保存到「${FolderImport.displayName(context, uri) ?: "Cards.zip"}」。"
             } else {
-                "Couldn't save the file."
+                "无法保存文件。"
             }
         }
     }
@@ -181,7 +181,7 @@ fun rememberImporter(store: LibraryStore, onExported: () -> Unit = {}): Importer
 @Composable
 fun ImportScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navigator, showBack: Boolean) {
     val importer = rememberImporter(store, onExported = { settingsStore.markBackedUp() })
-    ScreenScaffold(title = "Import", onBack = if (showBack) nav::back else null) {
+    ScreenScaffold(title = "导入", onBack = if (showBack) nav::back else null) {
         Column(
             Modifier
                 .weight(1f)
@@ -195,10 +195,10 @@ fun ImportScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navigat
                     .padding(top = 28.dp, bottom = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TextMMD(text = "Bring your cards in", fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                TextMMD(text = "导入卡片", fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
                 TextMMD(
-                    text = "Write cards on a computer, copy the files to this device, then pick them here.",
+                    text = "在电脑上制作卡片文件，复制到此设备后，在这里选择文件。",
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
                     textAlign = TextAlign.Center,
@@ -207,28 +207,28 @@ fun ImportScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navigat
             ImportButtons(importer)
             ImportResult(importer)
 
-            GuideHeading("How it works")
-            Step(1, "Write your cards", "Use any plain-text app — TextEdit, Notes, Word saved as plain text — or a spreadsheet saved as .csv. See “How to write cards” below.")
-            Step(2, "Copy them to this device", "Connect the device to your computer with a USB cable and copy the files over, or email them to yourself and download them on the device.")
-            Step(3, "Pick them here", "Tap Choose files (for .txt, .csv, or .zip) or Choose a folder. Each file becomes a deck, and folders become folders.")
-            Step(4, "Update any time", "Import a file again after editing it: the deck is updated and your study progress is kept.")
+            GuideHeading("导入步骤")
+            Step(1, "编写卡片", "用文本编辑器写卡片，或把表格另存为 .csv。格式见下方「卡片格式」。")
+            Step(2, "复制到此设备", "用 USB 线连接电脑后复制文件，也可以通过邮件在此设备上下载。")
+            Step(3, "选择文件", "点「选择文件」导入 .txt、.csv 或 .zip，也可以选择整个文件夹。每个文件会成为一个牌组。")
+            Step(4, "随时更新", "修改文件后重新导入即可更新牌组，已有学习进度会保留。")
             Tip(
                 R.drawable.ic_info,
-                "Mudita Kompakt users: turn on USB file transfer in the Kompakt's Settings first. On your computer, you may need a file-transfer app, such as Mudita Center.",
+                "Mudita Kompakt 用户请先在系统设置里开启 USB 文件传输。电脑端可能需要 Mudita Center 等传输工具。",
             )
 
-            GuideHeading("How to write cards")
+            GuideHeading("卡片格式")
             TextMMD(
-                text = "Save each deck as its own plain-text file. The file's name becomes the deck's name.",
+                text = "每个牌组保存为单独的纯文本文件，文件名就是牌组名。",
                 fontSize = 16.sp,
                 lineHeight = 22.sp,
             )
             Spacer(Modifier.height(14.dp))
             FormatGuide()
 
-            GuideHeading("Keep a backup")
+            GuideHeading("备份词库")
             TextMMD(
-                text = "Save every deck as one .zip in its folders. Import that .zip on any device to bring everything back.",
+                text = "将全部牌组连同文件夹打包为一个 .zip，可在其他设备导入这些卡片。",
                 fontSize = 16.sp,
                 lineHeight = 22.sp,
             )
@@ -237,7 +237,7 @@ fun ImportScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navigat
                 TextMMD(text = it, fontSize = 14.sp, color = MutedText)
                 Spacer(Modifier.height(10.dp))
             }
-            PrimaryButton("Export all cards", importer::exportAll, enabled = !importer.busy)
+            PrimaryButton("导出全部卡片", importer::exportAll, enabled = !importer.busy)
             Spacer(Modifier.height(32.dp))
         }
     }
@@ -246,7 +246,7 @@ fun ImportScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navigat
 /** Choose files (filled) and Choose a folder, plus "Import … again" for the last folder. */
 @Composable
 fun ImportButtons(importer: Importer) {
-    PrimaryButton("Choose files", importer::chooseFiles, enabled = !importer.busy)
+    PrimaryButton("选择文件", importer::chooseFiles, enabled = !importer.busy)
     Spacer(Modifier.height(6.dp))
     TextMMD(
         text = ".txt  ·  .csv  ·  .zip",
@@ -256,12 +256,12 @@ fun ImportButtons(importer: Importer) {
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(12.dp))
-    SecondaryButton("Choose a folder", importer::chooseFolder, enabled = !importer.busy)
+    SecondaryButton("选择文件夹", importer::chooseFolder, enabled = !importer.busy)
     val again = importer.lastFolder
     val againName = importer.lastFolderName
     if (again != null && againName != null) {
         Spacer(Modifier.height(10.dp))
-        SecondaryButton("Import “$againName” again", { importer.importFolder(again) }, enabled = !importer.busy)
+        SecondaryButton("重新导入「$againName」", { importer.importFolder(again) }, enabled = !importer.busy)
     }
 }
 
@@ -279,25 +279,25 @@ fun ImportResult(importer: Importer) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (importer.busy || report == null) {
-            TextMMD(text = "Importing…", fontSize = 17.sp)
+            TextMMD(text = "正在导入…", fontSize = 17.sp)
             return@Column
         }
         val ok = report.cardsTotal > 0 || report.decksRemoved > 0
-        TextMMD(text = if (ok) "Imported ✓" else "Nothing imported", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        TextMMD(text = if (ok) "导入成功 ✓" else "没有导入卡片", fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         TextMMD(
-            text = if (ok) report.summary else "No deck files were found. Use .txt, .csv, or a .zip of them.",
+            text = if (ok) report.summary else "未找到牌组文件。请选择 .txt、.csv 或包含这些文件的 .zip。",
             fontSize = 15.sp,
             textAlign = TextAlign.Center,
         )
         importer.time?.let {
-            TextMMD(text = "at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)), fontSize = 13.sp, color = MutedText)
+            TextMMD(text = "导入时间：" + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)), fontSize = 13.sp, color = MutedText)
         }
         if (report.warnings.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             report.warnings.take(2).forEach { TextMMD(text = it, fontSize = 13.sp, color = MutedText, textAlign = TextAlign.Center) }
             val more = report.warnings.size - 2
-            if (more > 0) TextMMD(text = "…and $more more skipped lines.", fontSize = 13.sp, color = MutedText)
+            if (more > 0) TextMMD(text = "另有 $more 行被跳过。", fontSize = 13.sp, color = MutedText)
         }
     }
 }
@@ -307,34 +307,34 @@ fun ImportResult(importer: Importer) {
 fun FormatGuide() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GuideCard(
-            title = "One line per card",
-            sample = "Photosynthesis :: Turning light into food\n- Mitosis :: Cell division\nOsmosis :: Water crossing a membrane",
-            caption = "Put :: between the front and the back, all on one line. Bullets (“- ”) are fine.",
+            title = "一行一卡",
+            sample = "光合作用 :: 利用光能合成有机物\n- 有丝分裂 :: 一种细胞分裂方式\n渗透 :: 水通过半透膜移动",
+            caption = "在同一行内用 :: 分隔正反面，行首可以加「- 」。",
         )
         GuideCard(
-            title = "Longer cards",
-            sample = "Q: What are the three\nbranches of government?\nA: Legislative, executive,\nand judicial.",
-            caption = "Start the front with Q: and the back with A:. Leave a blank line between cards.",
+            title = "多行卡片",
+            sample = "Q: 什么是蒸发？\nA: 液体从表面\n变为气体的过程。",
+            caption = "正面以 Q: 开头，反面以 A: 开头。两张卡之间留一行空行。",
         )
         GuideCard(
-            title = "Bold and italics",
-            sample = "Murder :: An unlawful killing\nwith **malice aforethought**\n*(common law)*",
-            caption = "Wrap words in ** for bold or * for italics. The B and I buttons in the card editor do it for you.",
+            title = "加粗和斜体",
+            sample = "渗透 :: **水**通过半透膜移动\n*生物学示例*",
+            caption = "用 ** 包住文字表示加粗，用 * 表示斜体。编辑卡片时也可以点 B 或 I。",
         )
         GuideCard(
-            title = "From a spreadsheet",
-            sample = "Front,Back\ngato,cat\nperro,dog",
-            caption = "Save as .csv — column A is the front, column B the back.",
+            title = "从表格导入",
+            sample = "Front,Back\ngato,猫\nperro,狗",
+            caption = "另存为 .csv，A 列是正面，B 列是反面。",
         )
         GuideCard(
-            title = "From Anki",
-            sample = "File › Export…\nNotes in Plain Text (.txt)\n✓ Include deck name\n✓ Include notetype name",
-            caption = "Then import the .txt here. Anki decks and sub-decks become decks and folders, and each cloze blank becomes its own card. Images and sounds are left out.",
+            title = "从 Anki 导入",
+            sample = "文件 → 导出…\n纯文本笔记 (.txt)\n✓ 包含牌组名称\n✓ 包含笔记模板名称",
+            caption = "在这里导入导出的 .txt。Anki 的牌组会转换成牌组和文件夹，每个填空会单独生成一张卡。图片和音频会省略。",
         )
         GuideCard(
-            title = "Folders",
-            sample = "Science/\n  Biology/\n    Cells.txt\nSpanish.csv",
-            caption = "Folders on your computer become folders in Cards. Lines starting with # are ignored, so headings are fine.",
+            title = "文件夹",
+            sample = "科学/\n  生物/\n    细胞.txt\n西班牙语.csv",
+            caption = "电脑上的文件夹会保留层级。以 # 开头的行会被忽略，可用于写标题。",
         )
     }
 }

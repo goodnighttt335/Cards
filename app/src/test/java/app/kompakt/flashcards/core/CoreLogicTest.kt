@@ -78,7 +78,7 @@ private fun runChecks() {
     check("anki reversed + quoted fields", spanish.cards == listOf(
         "gato" to "cat", "cat" to "gato", "Line one\nline \"two\"" to "multi\nline",
     ), spanish.cards)
-    check("anki image-only note skipped, media counted", ak.warnings.size == 2 && ak.warnings.any { "1 image" in it }, ak.warnings)
+    check("anki image-only note skipped, media counted", ak.warnings.size == 2 && ak.warnings.any { "已略过 1 处图片或音频引用" in it }, ak.warnings)
     val ankiOld = "gato\tcat\tanimals\nperro\t\"dog\" (pet)\t\n"
     check("older anki export (no header) detected", AnkiText.looksLikeAnki("Spanish.txt", ankiOld))
     check("older anki export parsed", AnkiText.parse("Spanish.txt", ankiOld).decks.single().let { it.name == "Spanish" && it.cards == listOf("gato" to "cat", "perro" to "\"dog\" (pet)") })
@@ -288,7 +288,7 @@ private fun runChecks() {
     check("again due in 10m", again2.due - good1.due == 10 * MINUTE_MS)
     val easyNew = fsrs.next(s0, Rating.EASY, now); val hardNew = fsrs.next(s0, Rating.HARD, now)
     check("easy > good > hard", easyNew.due > good1.due && good1.due > hardNew.due)
-    check("format", listOf(5*MINUTE_MS, 3*DAY_MS, 21*DAY_MS, 90*DAY_MS, 400*DAY_MS).map { Fsrs.formatInterval(it) } == listOf("5m","3d","3w","3mo","1.1y"))
+    check("format", listOf(5*MINUTE_MS, 3*DAY_MS, 21*DAY_MS, 90*DAY_MS, 400*DAY_MS).map { Fsrs.formatInterval(it) } == listOf("5 分钟","3 天","3 周","3 个月","1.1 年"))
 
     println("Queue")
     val ids = lib2.decks.map { it.id }.toSet()

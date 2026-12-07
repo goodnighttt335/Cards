@@ -42,13 +42,13 @@ fun AllCardsScreen(store: LibraryStore, deckId: String, nav: Navigator) {
 
     ScreenScaffold(
         title = deck.name,
-        titleSuffix = "All cards",
+        titleSuffix = "全部卡片",
         subtitle = data.folderChain(deck.folderId).joinToString(" / ") { it.name }.ifEmpty { null },
         onBack = nav::back,
     ) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (cards.isEmpty()) {
-                EmptyState(title = "No cards yet", message = "Use + New ▸ Card to add one, or send this deck from your computer.")
+                EmptyState(title = "还没有卡片", message = "点「新建」→「卡片」添加，也可以从电脑导入。")
             } else {
                 LazyColumnMMD(modifier = Modifier.fillMaxSize()) {
                     itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
@@ -70,22 +70,22 @@ fun AllCardsScreen(store: LibraryStore, deckId: String, nav: Navigator) {
         is CardsDialog.Actions -> ActionsDialog(
             title = RichText.plain(d.card.front).lineSequence().first(),
             actions = listOf(
-                (if (d.card.starred) "Unstar" else "Star") to {
+                (if (d.card.starred) "取消收藏" else "收藏") to {
                     store.update { it.toggleStar(d.card.id) }
                     dialog = null
                 },
-                "Move to another deck" to {
+                "移到其他牌组" to {
                     dialog = null
                     nav.go(Route.MoveCard(d.card.id))
                 },
-                "Delete" to { dialog = CardsDialog.Delete(d.card) },
+                "删除" to { dialog = CardsDialog.Delete(d.card) },
             ),
             onDismiss = { dialog = null },
         )
         is CardsDialog.Delete -> ConfirmDialog(
-            title = "Delete this card?",
+            title = "删除这张卡片？",
             message = RichText.plain(d.card.front).take(80),
-            confirmLabel = "Delete",
+            confirmLabel = "删除",
             onConfirm = {
                 store.update { it.deleteCard(d.card.id) }
                 dialog = null

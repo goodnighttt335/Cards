@@ -54,7 +54,7 @@ class Fsrs(private val targetRetention: Double = 0.9) {
         )
     }
 
-    /** Short label for the button hint, e.g. "10m", "4d", "3w". */
+    /** Short label for the button hint, e.g. "10 分钟", "4 天", "3 周". */
     fun previewLabel(state: ReviewState, rating: Rating, now: Long): String =
         formatInterval(next(state, rating, now).due - now)
 
@@ -96,15 +96,15 @@ class Fsrs(private val targetRetention: Double = 0.9) {
             val minutes = ms / MINUTE_MS
             val days = (ms.toDouble() / DAY_MS)
             return when {
-                minutes < 60 -> "${max(1, minutes)}m"
-                days < 1 -> "${minutes / 60}h"
-                days < 14 -> "${days.roundToLong()}d"
-                days < 60 -> "${(days / 7).roundToLong()}w"
-                days < 365 -> "${(days / 30).roundToLong()}mo"
+                minutes < 60 -> "${max(1, minutes)} 分钟"
+                days < 1 -> "${minutes / 60} 小时"
+                days < 14 -> "${days.roundToLong()} 天"
+                days < 60 -> "${(days / 7).roundToLong()} 周"
+                days < 365 -> "${(days / 30).roundToLong()} 个月"
                 else -> {
                     val years = days / 365
-                    if (years < 10) String.format(java.util.Locale.US, "%.1fy", years).replace(".0y", "y")
-                    else "${years.roundToLong()}y"
+                    if (years < 10) String.format(java.util.Locale.US, "%.1f", years).removeSuffix(".0") + " 年"
+                    else "${years.roundToLong()} 年"
                 }
             }
         }

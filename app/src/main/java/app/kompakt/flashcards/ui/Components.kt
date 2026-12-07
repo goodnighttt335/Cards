@@ -187,7 +187,7 @@ fun ScreenScaffold(
             expandedHeight = 72.dp,
             navigationIcon = {
                 if (onBack != null) {
-                    IconAction(backIcon, if (backIcon == R.drawable.ic_close) "Close" else "Back", onClick = onBack)
+                    IconAction(backIcon, if (backIcon == R.drawable.ic_close) "关闭" else "返回", onClick = onBack)
                 }
             },
             actions = actions,
@@ -274,7 +274,7 @@ val MenuItemPadding = PaddingValues(start = 28.dp, end = 24.dp)
 fun OverflowMenu(items: List<Pair<String, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconAction(R.drawable.ic_more, "More options") { open = true }
+        IconAction(R.drawable.ic_more, "更多选项") { open = true }
         DropdownMenuMMD(expanded = open, onDismissRequest = { open = false }) {
             items.forEach { (label, action) ->
                 DropdownMenuItemMMD(
@@ -424,12 +424,12 @@ fun StarButton(starred: Boolean, onToggle: () -> Unit) {
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clickable(role = Role.Button, onClickLabel = if (starred) "Unstar" else "Star", onClick = onToggle),
+            .clickable(role = Role.Button, onClickLabel = if (starred) "取消收藏" else "收藏", onClick = onToggle),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(if (starred) R.drawable.ic_star_filled else R.drawable.ic_star),
-            contentDescription = if (starred) "Starred" else "Not starred",
+            contentDescription = if (starred) "收藏" else "未收藏",
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(24.dp),
         )
@@ -461,7 +461,7 @@ fun SelectBox(selected: Boolean, onToggle: () -> Unit) {
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clickable(role = Role.Checkbox, onClickLabel = if (selected) "Deselect" else "Select", onClick = onToggle),
+            .clickable(role = Role.Checkbox, onClickLabel = if (selected) "取消选择" else "选择", onClick = onToggle),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -483,7 +483,7 @@ fun SelectBox(selected: Boolean, onToggle: () -> Unit) {
     }
 }
 
-/** A word in the top bar that works like a button (e.g. "Select all"). */
+/** A word in the top bar that works like a button (e.g. "全选"). */
 @Composable
 fun TextAction(text: String, onClick: () -> Unit) {
     Box(
@@ -497,7 +497,7 @@ fun TextAction(text: String, onClick: () -> Unit) {
     }
 }
 
-/** A centered bold link with a chevron, e.g. "See all cards ›". */
+/** A centered bold link with a chevron, e.g. "查看全部卡片 ›". */
 @Composable
 fun SeeMoreLink(text: String, bold: Boolean = true, onClick: () -> Unit) {
     Row(
@@ -590,7 +590,7 @@ fun SecondaryButton(
             .fillMaxWidth()
             .heightIn(min = 52.dp),
         contentPadding = if (compact) PaddingValues(horizontal = 10.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding,
-        // Greyed clearly when it can't be used (e.g. "Previous card" on the first card).
+        // Greyed clearly when it can't be used (e.g. "上一张" on the first card).
         border = BorderStroke(2.dp, if (enabled) MaterialTheme.colorScheme.onSurface else DisabledInk),
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
@@ -646,9 +646,9 @@ fun NavTab.icon(selected: Boolean = false): Int = when (this) {
     NavTab.SETTINGS -> if (selected) R.drawable.ic_settings_filled else R.drawable.ic_settings
 }
 
-/** A tab's name as shown: the public edition has "Import" where the personal one has "Sync". */
+/** A tab's name as shown: the public edition has "导入" where the personal one has "同步". */
 val NavTab.title: String
-    get() = if (this == NavTab.SYNC && !BuildConfig.SYNC_ENABLED) "Import" else label
+    get() = if (this == NavTab.SYNC && !BuildConfig.SYNC_ENABLED) "导入" else label
 
 /** Turns black into white and white into black (for black-and-white icons in dark mode). */
 private val InvertColors = ColorFilter.colorMatrix(
@@ -725,7 +725,7 @@ fun DialogFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
 fun DialogButtons(confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, confirmEnabled: Boolean = true) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButtonMMD(border = inkBorder(), onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-            TextMMD(text = "Cancel", fontSize = 17.sp)
+            TextMMD(text = "取消", fontSize = 17.sp)
         }
         ButtonMMD(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
             TextMMD(text = confirm, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -784,7 +784,7 @@ fun ConfirmDialog(title: String, message: String, confirmLabel: String, onConfir
     }
 }
 
-/** A short list of actions, used for long-press menus and the "New" button. */
+/** A short list of actions, used for long-press menus and the "新建" button. */
 @Composable
 fun ActionsDialog(title: String, actions: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit) {
     DialogFrame(onDismiss) {
@@ -805,7 +805,7 @@ fun ActionsDialog(title: String, actions: List<Pair<String, () -> Unit>>, onDism
         }
         Spacer(Modifier.height(12.dp))
         OutlinedButtonMMD(border = inkBorder(), onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-            TextMMD(text = "Cancel", fontSize = 17.sp)
+            TextMMD(text = "取消", fontSize = 17.sp)
         }
     }
 }
@@ -817,7 +817,7 @@ fun ActionsDialog(title: String, actions: List<Pair<String, () -> Unit>>, onDism
  */
 @Composable
 fun PracticeFilterPicker(
-    /** The grey words before the choice: "Studying or practicing", or just "Practicing". */
+    /** The grey words before the choice: "学习或练习", or just "练习". */
     prefix: String,
     filters: Set<PracticeFilter>,
     count: (Set<PracticeFilter>) -> Int,
@@ -825,14 +825,14 @@ fun PracticeFilterPicker(
 ) {
     var open by remember { mutableStateOf(false) }
     val label = if (filters.isEmpty()) {
-        "All cards"
+        "全部卡片"
     } else {
         PracticeFilter.entries.filter { it in filters }.joinToString(" + ") { it.label }
     }
     Box {
         Row(
             Modifier
-                .clickable(role = Role.Button, onClickLabel = "Choose what to practice") { open = true }
+                .clickable(role = Role.Button, onClickLabel = "选择练习范围") { open = true }
                 .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -853,7 +853,7 @@ fun PracticeFilterPicker(
             )
         }
         DropdownMenuMMD(expanded = open, onDismissRequest = { open = false }) {
-            PlayMenuItem("All", count = count(emptySet()), checked = filters.isEmpty()) { onChange(emptySet()) }
+            PlayMenuItem("全部", count = count(emptySet()), checked = filters.isEmpty()) { onChange(emptySet()) }
             PracticeFilter.entries.forEach { f ->
                 PlayMenuItem(f.label, count = count(setOf(f)), checked = f in filters) {
                     onChange(if (f in filters) filters - f else filters + f)
@@ -887,24 +887,24 @@ fun PlayMenu(
     var open by remember { mutableStateOf(false) }
     val filters = settings.practiceFilters
     Box {
-        IconAction(R.drawable.ic_play, "Study or practice") { open = true }
+        IconAction(R.drawable.ic_play, "学习或练习") { open = true }
         DropdownMenuMMD(expanded = open, onDismissRequest = { open = false }) {
             // Study and Practice first (each with ▷), then Shuffle, then what to practice.
             if (showStudy) {
-                PlayMenuItem("Study", count = studyCount, bold = true, enabled = studyCount > 0, mark = R.drawable.ic_play_filled) {
+                PlayMenuItem("学习", count = studyCount, bold = true, enabled = studyCount > 0, mark = R.drawable.ic_play_filled) {
                     open = false
                     onStudy()
                 }
             }
             val n = if (showPractice) practiceCount(filters) else 0
             if (showPractice) {
-                PlayMenuItem("Practice", count = n, bold = true, enabled = n > 0, mark = R.drawable.ic_play_filled) {
+                PlayMenuItem("练习", count = n, bold = true, enabled = n > 0, mark = R.drawable.ic_play_filled) {
                     open = false
                     onPractice(filters)
                 }
             }
             if (showShuffle) {
-                PlayMenuItem("Shuffle", count = null, checked = settings.shuffle, bold = true, mark = R.drawable.ic_shuffle) {
+                PlayMenuItem("随机顺序", count = null, checked = settings.shuffle, bold = true, mark = R.drawable.ic_shuffle) {
                     onToggleShuffle()
                 }
             }
@@ -915,15 +915,15 @@ fun PlayMenu(
                 DottedDivider(Modifier.padding(start = 28.dp, end = 24.dp, top = 6.dp, bottom = 6.dp))
                 TextMMD(
                     text = when {
-                        showStudy && showPractice -> "Study or practice which cards"
-                        showStudy -> "Study which cards"
-                        else -> "Practice which cards"
+                        showStudy && showPractice -> "选择学习或练习的卡片"
+                        showStudy -> "选择要学习的卡片"
+                        else -> "选择要练习的卡片"
                     },
                     fontSize = 14.sp,
                     color = MutedText,
                     modifier = Modifier.padding(start = 28.dp, end = 24.dp, top = 13.dp, bottom = 2.dp),
                 )
-                PlayMenuItem("All", count = countFor(emptySet()), checked = filters.isEmpty()) {
+                PlayMenuItem("全部", count = countFor(emptySet()), checked = filters.isEmpty()) {
                     onFiltersChange(emptySet())
                 }
                 PracticeFilter.entries.forEach { f ->
@@ -978,7 +978,7 @@ private fun PlayMenuItem(
                 if (checked) {
                     Icon(
                         painter = painterResource(R.drawable.ic_check),
-                        contentDescription = "Selected",
+                        contentDescription = "已选中",
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(22.dp),
                     )

@@ -58,10 +58,10 @@ fun WelcomeDialog(mentionExamples: Boolean = true, onDone: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(14.dp))
-            TextMMD(text = "Welcome to Cards", fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            TextMMD(text = "欢迎使用 Cards", fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             TextMMD(
-                text = "Flashcards for calm, focused study." + if (mentionExamples) " A few example decks are on Home to try." else "",
+                text = "在墨水屏上专注学卡片。" + if (mentionExamples) "可在首页试用示例牌组。" else "",
                 fontSize = 15.sp,
                 lineHeight = 21.sp,
                 textAlign = TextAlign.Center,
@@ -75,22 +75,22 @@ fun WelcomeDialog(mentionExamples: Boolean = true, onDone: () -> Unit) {
         ) {
             WelcomeTip(
                 R.drawable.ic_touch,
-                "Long-press and double-tap",
-                "Long-press a folder or deck to rename, move, sort, export, or delete it. " +
-                    "Double-tap one to jump straight into its cards in full screen, in Practice or Study (choose which in Settings).",
+                "长按与双击",
+                "长按文件夹或牌组，可重命名、移动、排序、导出或删除。" +
+                    "双击可直接进入全屏，默认模式可在设置中选择。",
             )
-            WelcomeTip(R.drawable.ic_play, "The ▷ Study & Practice menu", "in the top navigation starts studying or practicing just that page's contents.")
-            WelcomeTip(R.drawable.ic_list, "Study or Practice?", "Study shows cards when they're due, so you remember them longer. Practice runs through cards any time without changing that schedule.")
-            WelcomeTip(R.drawable.ic_add, "Tap +", "to write a card, deck, or folder right on your device.")
+            WelcomeTip(R.drawable.ic_play, "顶部的 ▷ 菜单", "可学习或练习当前页面的卡片。")
+            WelcomeTip(R.drawable.ic_list, "学习和练习有什么区别？", "学习会按计划安排复习，练习可以随时刷卡且不改变计划。")
+            WelcomeTip(R.drawable.ic_add, "点「+」", "即可新建卡片、牌组或文件夹。")
             WelcomeTip(
                 NavTab.SYNC.icon(),
                 NavTab.SYNC.title,
-                if (BuildConfig.SYNC_ENABLED) "brings in decks you write on a computer, over Wi‑Fi. The Sync page shows how."
-                else "brings in decks you write on a computer. The Import page shows how.",
+                if (BuildConfig.SYNC_ENABLED) "可通过 Wi‑Fi 导入电脑上的牌组，步骤见同步页。"
+                else "可导入电脑上制作的牌组，步骤见导入页。",
             )
         }
         Spacer(Modifier.height(14.dp))
-        PrimaryButton("Get started", onDone)
+        PrimaryButton("开始使用", onDone)
     }
 }
 

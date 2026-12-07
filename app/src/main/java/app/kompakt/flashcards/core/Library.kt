@@ -21,15 +21,13 @@ data class ImportReport(
     val summary: String
         get() = buildList {
             val decks = decksAdded + decksUpdated
-            add("$decks ${plural(decks, "deck")}, $cardsTotal ${plural(cardsTotal, "card")}")
-            if (cardsAdded > 0) add("$cardsAdded new")
-            if (cardsChanged > 0) add("$cardsChanged edited")
-            if (cardsRemoved > 0) add("$cardsRemoved removed")
-            if (decksRemoved > 0) add("${decksRemoved} ${plural(decksRemoved, "deck")} removed")
+            add("$decks 个牌组，$cardsTotal 张卡片")
+            if (cardsAdded > 0) add("新增 $cardsAdded 张")
+            if (cardsChanged > 0) add("更新 $cardsChanged 张")
+            if (cardsRemoved > 0) add("移除 $cardsRemoved 张")
+            if (decksRemoved > 0) add("移除 $decksRemoved 个牌组")
         }.joinToString(" · ")
 }
-
-fun plural(n: Int, word: String) = if (n == 1) word else word + "s"
 
 private val nameComparator: Comparator<String> = String.CASE_INSENSITIVE_ORDER
 
@@ -126,7 +124,7 @@ fun LibraryData.studyQueue(
 }
 
 /** The Practice chips. None selected means "All". */
-enum class PracticeFilter(val label: String) { DUE("Due"), NEW("New"), STARRED("Starred") }
+enum class PracticeFilter(val label: String) { DUE("到期"), NEW("新卡"), STARRED("收藏") }
 
 /**
  * Cards to practice in [deckIds]: every card when [filters] is empty ("All"), otherwise

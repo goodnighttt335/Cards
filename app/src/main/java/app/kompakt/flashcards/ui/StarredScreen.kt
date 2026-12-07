@@ -35,7 +35,7 @@ fun StarredScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Naviga
         nav.go(
             Route.Study(
                 deckIds = emptySet(),
-                title = "Starred",
+                title = "收藏",
                 practice = true,
                 cardIds = starred.map { it.id },
                 fullScreen = true,
@@ -44,17 +44,17 @@ fun StarredScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Naviga
     }
 
     ScreenScaffold(
-        title = "Starred",
+        title = "收藏",
         onBack = null,
         actions = {
-            if (starred.isNotEmpty()) IconAction(R.drawable.ic_play, "Practice starred cards") { practice() }
+            if (starred.isNotEmpty()) IconAction(R.drawable.ic_play, "练习收藏的卡片") { practice() }
         },
     ) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (starred.isEmpty()) {
                 EmptyState(
-                    title = "No starred cards",
-                    message = "Tap the star on any card to keep it here for quick practice.",
+                    title = "还没有收藏",
+                    message = "点卡片上的星标即可收藏，方便随时练习。",
                 )
             } else {
                 LazyColumnMMD(modifier = Modifier.fillMaxSize()) {
@@ -74,4 +74,4 @@ fun StarredScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Naviga
 
 /** "in Languages / Spanish / Verbs" — where a card lives. */
 fun deckLabel(data: LibraryData, deckId: String): String? =
-    data.deck(deckId)?.let { "in " + data.deckPath(it).replace("/", " / ") }
+    data.deck(deckId)?.let { "位于 " + data.deckPath(it).replace("/", " / ") }

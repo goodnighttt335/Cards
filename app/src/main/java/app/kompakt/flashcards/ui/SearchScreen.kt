@@ -71,12 +71,12 @@ fun SearchScreen(store: LibraryStore, nav: Navigator) {
         nav.go(route)
     }
 
-    ScreenScaffold(title = "Search", onBack = null) {
+    ScreenScaffold(title = "搜索", onBack = null) {
         TextFieldMMD(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            placeholder = { TextMMD(text = "Search cards, decks, folders", fontSize = 18.sp) },
+            placeholder = { TextMMD(text = "搜索卡片、牌组、文件夹", fontSize = 18.sp) },
             leadingIcon = {
                 Icon(
                     painter = painterResource(R.drawable.ic_search),
@@ -86,7 +86,7 @@ fun SearchScreen(store: LibraryStore, nav: Navigator) {
                 )
             },
             trailingIcon = if (query.isNotEmpty()) {
-                { IconAction(R.drawable.ic_close, "Clear search") { query = "" } }
+                { IconAction(R.drawable.ic_close, "清除搜索") { query = "" } }
             } else {
                 null
             },
@@ -104,10 +104,10 @@ fun SearchScreen(store: LibraryStore, nav: Navigator) {
                 .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            ScopeChip("Front", fronts) { fronts = !fronts }
-            ScopeChip("Back", backs) { backs = !backs }
-            ScopeChip("Deck", decksOn) { decksOn = !decksOn }
-            ScopeChip("Folder", foldersOn) { foldersOn = !foldersOn }
+            ScopeChip("正面", fronts) { fronts = !fronts }
+            ScopeChip("反面", backs) { backs = !backs }
+            ScopeChip("牌组", decksOn) { decksOn = !decksOn }
+            ScopeChip("文件夹", foldersOn) { foldersOn = !foldersOn }
         }
 
         Box(
@@ -119,10 +119,10 @@ fun SearchScreen(store: LibraryStore, nav: Navigator) {
         ) {
             when {
                 query.isBlank() -> Unit
-                results.isEmpty -> EmptyState(title = "No matches", message = "Nothing contains “${query.trim()}”.")
+                results.isEmpty -> EmptyState(title = "没有匹配结果", message = "未找到包含「${query.trim()}」的内容。")
                 else -> LazyColumnMMD(modifier = Modifier.fillMaxSize()) {
                     if (results.folders.isNotEmpty()) {
-                        item(key = "hf") { SectionHeader("Folders", Modifier.padding(top = 0.dp)) }
+                        item(key = "hf") { SectionHeader("文件夹", Modifier.padding(top = 0.dp)) }
                         itemsIndexed(results.folders, key = { _, f -> "f" + f.id }) { index, f ->
                             ListRow(
                                 icon = if (data.isFolderEmpty(f.id)) R.drawable.ic_folder else R.drawable.ic_folder_filled,
@@ -135,7 +135,7 @@ fun SearchScreen(store: LibraryStore, nav: Navigator) {
                         }
                     }
                     if (results.decks.isNotEmpty()) {
-                        item(key = "hd") { SectionHeader("Decks") }
+                        item(key = "hd") { SectionHeader("牌组") }
                         itemsIndexed(results.decks, key = { _, d -> "d" + d.id }) { index, d ->
                             ListRow(
                                 icon = R.drawable.ic_deck,
@@ -148,7 +148,7 @@ fun SearchScreen(store: LibraryStore, nav: Navigator) {
                         }
                     }
                     if (results.cards.isNotEmpty()) {
-                        item(key = "hc") { SectionHeader("Cards · ${results.cards.size}") }
+                        item(key = "hc") { SectionHeader("卡片 · ${results.cards.size}") }
                         itemsIndexed(results.cards, key = { _, c -> "c" + c.id }) { index, card ->
                             CardRow(
                                 card = card,

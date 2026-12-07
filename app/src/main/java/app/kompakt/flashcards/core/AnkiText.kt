@@ -123,13 +123,13 @@ object AnkiText {
                 }
             }
             if (cards.isEmpty()) {
-                warnings += "$fileName row $row skipped: no text on one side (image or sound only?)"
+                warnings += "$fileName 第 $row 行已跳过：卡片有一面没有文字"
                 continue
             }
             byDeck.getOrPut(deck) { mutableListOf() }.addAll(cards)
         }
 
-        if (media > 0) warnings += "$fileName: $media image or sound reference(s) left out (Cards shows text only)"
+        if (media > 0) warnings += "$fileName：已略过 $media 处图片或音频引用，Cards 仅显示文字"
 
         val fileDeck = fileName.substringAfterLast('/').substringBeforeLast('.').trim().ifEmpty { "Anki" }
         val decks = byDeck.map { (ankiDeck, cards) ->

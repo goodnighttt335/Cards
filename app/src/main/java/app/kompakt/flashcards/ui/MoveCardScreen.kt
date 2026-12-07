@@ -29,7 +29,7 @@ import app.kompakt.flashcards.data.LibraryStore
 import app.kompakt.flashcards.core.nameTakenInFolder
 import com.mudita.mmd.components.lazy.LazyColumnMMD
 
-/** Long-press → "Move to another deck". */
+/** Long-press → "移到其他牌组". */
 @Composable
 fun MoveCardScreen(store: LibraryStore, cardId: String, nav: Navigator) {
     val data by store.data.collectAsState()
@@ -40,7 +40,7 @@ fun MoveCardScreen(store: LibraryStore, cardId: String, nav: Navigator) {
     }
     DeckPicker(
         store = store,
-        title = "Move to…",
+        title = "移动到…",
         startFolderId = data.decks.firstOrNull { it.id == card.deckId }?.folderId,
         currentDeckId = card.deckId,
         onPick = { deckId ->
@@ -80,13 +80,13 @@ fun DeckPicker(
 
     ScreenScaffold(
         title = title,
-        subtitle = (listOf("Home") + data.folderChain(browsing).map { it.name }).joinToString(" / "),
+        subtitle = (listOf("首页") + data.folderChain(browsing).map { it.name }).joinToString(" / "),
         onBack = ::up,
         backIcon = if (here == null) R.drawable.ic_close else R.drawable.ic_back,
     ) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (rows.isEmpty()) {
-                EmptyState(title = "Nothing here", message = "Create a deck in this folder to put the card in it.")
+                EmptyState(title = "这里还没有牌组", message = "在此文件夹中新建一个牌组，即可把卡片移入。")
             } else {
                 LazyColumnMMD(modifier = Modifier.fillMaxSize()) {
                     itemsIndexed(rows, key = { _, item -> if (item is Folder) "f" + item.id else "d" + (item as Deck).id }) { index, item ->
@@ -105,7 +105,7 @@ fun DeckPicker(
                                 icon = R.drawable.ic_deck,
                                 title = d.name,
                                 bold = true,
-                                subtitle = if (isCurrent) "Current deck" else null,
+                                subtitle = if (isCurrent) "当前牌组" else null,
                                 onClick = { if (!isCurrent) onPick(d.id) },
                                 trailing = {},
                             )
@@ -116,16 +116,16 @@ fun DeckPicker(
             }
         }
         Column(Modifier.padding(ScreenPadding)) {
-            SecondaryButton("New deck here", { newDeck = true })
+            SecondaryButton("在此新建牌组", { newDeck = true })
         }
     }
 
     if (newDeck) {
         TextInputDialog(
-            title = "New deck",
+            title = "新建牌组",
             initial = "",
-            confirmLabel = "Create",
-            validate = { name -> if (data.nameTakenInFolder(browsing, name)) "That name is already used here" else null },
+            confirmLabel = "创建",
+            validate = { name -> if (data.nameTakenInFolder(browsing, name)) "这个名称已被使用" else null },
             onConfirm = { name ->
                 newDeck = false
                 val deck = store.updateAndGet { it.addDeck(browsing, name) }
