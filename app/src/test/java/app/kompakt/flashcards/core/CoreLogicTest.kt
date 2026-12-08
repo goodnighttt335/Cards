@@ -288,6 +288,14 @@ private fun runChecks() {
     check("again due in 10m", again2.due - good1.due == 10 * MINUTE_MS)
     val easyNew = fsrs.next(s0, Rating.EASY, now); val hardNew = fsrs.next(s0, Rating.HARD, now)
     check("easy > good > hard", easyNew.due > good1.due && good1.due > hardNew.due)
+    val sameDayAgain = fsrs.next(s0, Rating.AGAIN, now)
+    val sameDayHard = fsrs.next(sameDayAgain, Rating.HARD, now + 5 * MINUTE_MS)
+    val sameDayGood = fsrs.next(sameDayAgain, Rating.GOOD, now + 5 * MINUTE_MS)
+    val sameDayEasy = fsrs.next(sameDayAgain, Rating.EASY, now + 5 * MINUTE_MS)
+    check(
+        "FSRS-6 same-day short-term stability differentiates ratings",
+        sameDayEasy.stability > sameDayGood.stability && sameDayGood.stability > sameDayHard.stability,
+    )
     check("format", listOf(5*MINUTE_MS, 3*DAY_MS, 21*DAY_MS, 90*DAY_MS, 400*DAY_MS).map { Fsrs.formatInterval(it) } == listOf("5 分钟","3 天","3 周","3 个月","1.1 年"))
 
     println("Queue")

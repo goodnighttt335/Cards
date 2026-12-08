@@ -10,17 +10,22 @@ import kotlin.math.roundToLong
 enum class Rating(val grade: Int) { AGAIN(1), HARD(2), GOOD(3), EASY(4) }
 
 /**
- * FSRS-4.5 spaced-repetition scheduler with the published default weights —
- * the same family of algorithm the reference open-source flashcards app uses.
- * It estimates how stable each memory is and schedules the next review for when
- * you're predicted to still have a [targetRetention] chance of recalling it.
+ * FSRS-6 spaced-repetition scheduler with the published default 21 weights —
+ * matching the official open-spaced-repetition / Anki algorithm, including
+ * same-day (short-term) stability updates and customizable forgetting-curve decay.
  */
 class Fsrs(private val targetRetention: Double = 0.9) {
 
     private val w = doubleArrayOf(
-        0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031,
-        1.6474, 0.1367, 1.0461, 2.1072, 0.0793, 0.3246, 1.587, 0.2272, 2.8755,
+        0.212, 1.2931, 2.3065, 8.2956,
+        6.4133, 0.8334, 3.0194, 0.001,
+        1.8722, 0.1666, 0.796, 1.4835,
+        0.0614, 0.2629, 1.6483, 0.6014,
+        1.8729, 0.5425, 0.0912, 0.0658,
+        0.1542,
     )
+    private val decay = -w[20]
+    private val factor = 0.9.pow(1.0 / decay) - 1.0
 
     fun next(state: ReviewState, rating: Rating, now: Long): ReviewState {
         val g = rating.grade
@@ -28,15 +33,19 @@ class Fsrs(private val targetRetention: Double = 0.9) {
         val difficulty: Double
         if (state.isNew) {
             stability = w[g - 1]
-            difficulty = clampD(initDifficulty(g))
+            difficulty = initDifficulty(g, clamp = true)
         } else {
             val elapsedDays = max(0.0, (now - state.lastReview).toDouble() / DAY_MS)
-            val r = retrievability(elapsedDays, state.stability)
             difficulty = nextDifficulty(state.difficulty, g)
-            stability = if (rating == Rating.AGAIN) {
-                forgetStability(state.difficulty, state.stability, r)
+            stability = if (elapsedDays < 1.0) {
+                shortTermStability(state.stability, rating)
             } else {
-                recallStability(state.difficulty, state.stability, r, g)
+                val r = retrievability(elapsedDays, state.stability)
+                if (rating == Rating.AGAIN) {
+                    forgetStability(state.difficulty, state.stability, r)
+                } else {
+                    recallStability(state.difficulty, state.stability, r, g)
+                }
             }
         }
         val due = if (rating == Rating.AGAIN) {
@@ -60,36 +69,50 @@ class Fsrs(private val targetRetention: Double = 0.9) {
         formatInterval(next(state, rating, now).due - now)
 
     fun retrievability(elapsedDays: Double, stability: Double): Double =
-        (1.0 + FACTOR * elapsedDays / stability).pow(DECAY)
+        (1.0 + factor * elapsedDays / max(STABILITY_MIN, stability)).pow(decay)
 
     fun intervalDays(stability: Double): Long {
-        val days = stability / FACTOR * (targetRetention.pow(1.0 / DECAY) - 1.0)
+        val days = (stability / factor) * (targetRetention.pow(1.0 / decay) - 1.0)
         return min(MAX_INTERVAL_DAYS, max(1L, days.roundToLong()))
     }
 
-    private fun initDifficulty(g: Int) = w[4] - (g - 3) * w[5]
+    private fun initDifficulty(g: Int, clamp: Boolean): Double {
+        val d = w[4] - exp(w[5] * (g - 1)) + 1.0
+        return if (clamp) clampD(d) else d
+    }
 
     private fun nextDifficulty(d: Double, g: Int): Double {
-        val updated = d - w[6] * (g - 3)
-        return clampD(w[7] * initDifficulty(3) + (1 - w[7]) * updated)
+        val arg1 = initDifficulty(Rating.EASY.grade, clamp = false)
+        val deltaD = -(w[6] * (g - 3))
+        val damped = d + (10.0 - d) * deltaD / 9.0
+        return clampD(w[7] * arg1 + (1.0 - w[7]) * damped)
+    }
+
+    private fun shortTermStability(s: Double, rating: Rating): Double {
+        var inc = exp(w[17] * (rating.grade - 3 + w[18])) * max(STABILITY_MIN, s).pow(-w[19])
+        if (rating != Rating.AGAIN) inc = max(inc, 1.0)
+        return max(STABILITY_MIN, s * inc)
     }
 
     private fun recallStability(d: Double, s: Double, r: Double, g: Int): Double {
         val hardPenalty = if (g == 2) w[15] else 1.0
         val easyBonus = if (g == 4) w[16] else 1.0
-        return s * (1 + exp(w[8]) * (11 - d) * s.pow(-w[9]) * (exp(w[10] * (1 - r)) - 1) * hardPenalty * easyBonus)
+        return max(
+            STABILITY_MIN,
+            s * (1.0 + exp(w[8]) * (11.0 - d) * s.pow(-w[9]) * (exp((1.0 - r) * w[10]) - 1.0) * hardPenalty * easyBonus),
+        )
     }
 
     private fun forgetStability(d: Double, s: Double, r: Double): Double {
-        val sNew = w[11] * d.pow(-w[12]) * ((s + 1).pow(w[13]) - 1) * exp(w[14] * (1 - r))
-        return min(sNew, s)
+        val longTerm = w[11] * d.pow(-w[12]) * ((s + 1.0).pow(w[13]) - 1.0) * exp((1.0 - r) * w[14])
+        val shortTerm = s / exp(w[17] * w[18])
+        return max(STABILITY_MIN, min(longTerm, shortTerm))
     }
 
     private fun clampD(d: Double) = d.coerceIn(1.0, 10.0)
 
     companion object {
-        private const val DECAY = -0.5
-        private const val FACTOR = 19.0 / 81.0
+        private const val STABILITY_MIN = 0.001
         private const val MAX_INTERVAL_DAYS = 36_500L
         const val RELEARN_DELAY_MS = 10 * MINUTE_MS
 
