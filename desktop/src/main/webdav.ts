@@ -40,8 +40,9 @@ async function request(
   method: string,
   body?: Uint8Array,
   contentType?: string,
+  extraHeaders: Record<string, string> = {},
 ): Promise<Response> {
-  const headers: Record<string, string> = { Authorization: auth(config) }
+  const headers: Record<string, string> = { Authorization: auth(config), ...extraHeaders }
   if (contentType) headers['Content-Type'] = contentType
   return fetch(url, {
     method,
@@ -88,6 +89,12 @@ export async function headMeta(config: WebDavConfig, fileName: string): Promise<
   }
 }
 
+export interface ConditionalBytes {
+  notModified: boolean
+  bytes: Buffer | null
+  etag: string | null
+}
+
 export async function getBytes(
   config: WebDavConfig,
   fileName: string,
@@ -97,6 +104,26 @@ export async function getBytes(
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`下载 ${fileName} 失败（HTTP ${res.status} ${res.statusText}）`)
   return {
+    bytes: Buffer.from(await res.arrayBuffer()),
+    etag: res.headers.get('etag')?.trim() || null,
+  }
+}
+
+/** Conditional GET: 304 means the file is unchanged and no body is transferred. */
+export async function getBytesIfChanged(
+  config: WebDavConfig,
+  fileName: string,
+  ifNoneMatch: string,
+): Promise<ConditionalBytes | null> {
+  const res = await request(config, fileUrl(config, fileName), 'GET', undefined, undefined, {
+    'If-None-Match': ifNoneMatch,
+  })
+  checkAuth(res.status)
+  if (res.status === 404) return null
+  if (res.status === 304) return { notModified: true, bytes: null, etag: ifNoneMatch }
+  if (!res.ok) throw new Error(`下载 ${fileName} 失败（HTTP ${res.status} ${res.statusText}）`)
+  return {
+    notModified: false,
     bytes: Buffer.from(await res.arrayBuffer()),
     etag: res.headers.get('etag')?.trim() || null,
   }

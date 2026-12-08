@@ -16,7 +16,14 @@ import {
 import { mergeCatalog, mergeLibraries, mergeProgress } from '../shared/merge'
 import { SYNC_FILES } from '../shared/syncTypes'
 import type { Stores } from './store'
-import { ensureFolder, getBytes, headMeta, putBytes } from './webdav'
+import {
+  ensureFolder,
+  getBytes,
+  getBytesIfChanged,
+  headMeta,
+  putBytes,
+  type ConditionalBytes,
+} from './webdav'
 
 export function catalogHash(catalog: CatalogSnapshot): string {
   return createHash('sha256').update(encodeCatalog(catalog), 'utf8').digest('hex')
@@ -28,6 +35,16 @@ function zip(text: string): Buffer {
 
 function unzip(bytes: Buffer): string {
   return gunzipSync(bytes).toString('utf8')
+}
+
+function asConditional(got: { bytes: Buffer; etag: string | null } | null): ConditionalBytes | null {
+  return got ? { notModified: false, bytes: got.bytes, etag: got.etag } : null
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 export async function runSync(stores: Stores): Promise<string> {
@@ -44,34 +61,44 @@ export async function runSync(stores: Stores): Promise<string> {
   const localHash = catalogHash(localCatalog)
   const remoteCatalogMeta = await headMeta(cfg, SYNC_FILES.catalog)
 
+  let bytesTransferred = 0
   let finalCatalog: CatalogSnapshot
   let catalogUpdatedFromRemote = false
+  let skipCatalog = false
   let newEtag: string | null = meta.catalogEtag
 
   if (!remoteCatalogMeta) {
     // First sync from this device: publish the local catalog and progress.
     const catalogBytes = zip(encodeCatalog(localCatalog))
+    const progressBytes = zip(encodeProgress(localProgress))
+    bytesTransferred += catalogBytes.length + progressBytes.length
     newEtag = (await putBytes(cfg, SYNC_FILES.catalog, catalogBytes)) ?? null
-    await putBytes(cfg, SYNC_FILES.progress, zip(encodeProgress(localProgress)))
+    await putBytes(cfg, SYNC_FILES.progress, progressBytes)
     finalCatalog = localCatalog
   } else {
-    const skipCatalog =
-      remoteCatalogMeta.etag != null &&
-      remoteCatalogMeta.etag === meta.catalogEtag &&
-      localHash === meta.catalogHash
+    const cachedEtag = meta.catalogEtag
+    const useConditional = cachedEtag != null && meta.catalogHash === localHash
+    const catalogResult = useConditional
+      ? await getBytesIfChanged(cfg, SYNC_FILES.catalog, cachedEtag!)
+      : asConditional(await getBytes(cfg, SYNC_FILES.catalog))
 
-    if (skipCatalog) {
+    if (catalogResult?.notModified) {
+      // 304: the server confirmed the catalog is unchanged, no body was downloaded.
+      skipCatalog = true
       finalCatalog = localCatalog
+      newEtag = cachedEtag
     } else {
-      const got = await getBytes(cfg, SYNC_FILES.catalog)
-      const remoteCatalog = got
-        ? decodeCatalog(unzip(got.bytes))
+      const remoteCatalog = catalogResult?.bytes
+        ? decodeCatalog(unzip(catalogResult.bytes))
         : { folders: [], decks: [], cards: [] }
+      if (catalogResult?.bytes) bytesTransferred += catalogResult.bytes.length
       finalCatalog = mergeCatalog(localCatalog, remoteCatalog)
-      catalogUpdatedFromRemote = encodeCatalog(finalCatalog) !== encodeCatalog(remoteCatalog)
-      newEtag = got?.etag ?? remoteCatalogMeta.etag
+      catalogUpdatedFromRemote = encodeCatalog(finalCatalog) !== encodeCatalog(localCatalog)
+      newEtag = catalogResult?.etag ?? cachedEtag ?? remoteCatalogMeta.etag
       if (catalogUpdatedFromRemote) {
-        newEtag = (await putBytes(cfg, SYNC_FILES.catalog, zip(encodeCatalog(finalCatalog)))) ?? newEtag
+        const out = zip(encodeCatalog(finalCatalog))
+        bytesTransferred += out.length
+        newEtag = (await putBytes(cfg, SYNC_FILES.catalog, out)) ?? newEtag
       }
     }
   }
@@ -79,10 +106,13 @@ export async function runSync(stores: Stores): Promise<string> {
   stores.meta.update((m) => ({ ...m, catalogHash: catalogHash(finalCatalog), catalogEtag: newEtag }))
 
   const gotProgress = await getBytes(cfg, SYNC_FILES.progress)
+  if (gotProgress) bytesTransferred += gotProgress.bytes.length
   const remoteProgress = gotProgress ? decodeProgress(unzip(gotProgress.bytes)) : null
   const finalProgress = remoteProgress ? mergeProgress(localProgress, remoteProgress) : localProgress
   if (!remoteProgress || encodeProgress(finalProgress) !== encodeProgress(remoteProgress)) {
-    await putBytes(cfg, SYNC_FILES.progress, zip(encodeProgress(finalProgress)))
+    const out = zip(encodeProgress(finalProgress))
+    bytesTransferred += out.length
+    await putBytes(cfg, SYNC_FILES.progress, out)
   }
 
   const merged = assembleLibrary(finalCatalog, finalProgress)
@@ -90,7 +120,8 @@ export async function runSync(stores: Stores): Promise<string> {
     stores.library.set(mergeLibraries(local, merged))
   }
 
-  const summary = `同步完成：${merged.cards.length} 张卡片（${catalogUpdatedFromRemote ? '含词库更新' : '仅进度'}）`
+  const tag = skipCatalog ? '仅进度' : catalogUpdatedFromRemote ? '含词库更新' : '含词库'
+  const summary = `同步完成：${merged.cards.length} 张卡片（${tag} · 传输 ${formatSize(bytesTransferred)}）`
   stores.meta.update((m) => ({ ...m, lastSyncAt: Date.now(), lastSummary: summary }))
   return summary
 }

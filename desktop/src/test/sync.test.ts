@@ -25,6 +25,7 @@ function makeStores(library: LibraryData, serverUrl: string): Stores {
 }
 
 const files = new Map<string, Buffer>()
+let catalogBodyDownloads = 0
 let server: http.Server
 let origin: string
 
@@ -54,10 +55,15 @@ beforeAll(async () => {
     const bytes = files.get(name)
     if (method === 'HEAD') {
       if (!bytes) return void res.writeHead(404).end()
-      return void res.writeHead(200, { 'Content-Length': String(bytes.length), ETag: etag(bytes) }).end()
+      // Mimic 坚果云: HEAD omits ETag, so ETag-based skipping must use conditional GET.
+      return void res.writeHead(200, { 'Content-Length': String(bytes.length) }).end()
     }
     if (method === 'GET') {
       if (!bytes) return void res.writeHead(404).end()
+      if (req.headers['if-none-match'] === etag(bytes)) {
+        return void res.writeHead(304).end()
+      }
+      if (name === SYNC_FILES.catalog) catalogBodyDownloads += 1
       return void res.writeHead(200, { 'Content-Length': String(bytes.length), ETag: etag(bytes) }).end(bytes)
     }
     res.writeHead(405).end()
@@ -115,8 +121,10 @@ describe('end-to-end WebDAV sync between two devices', () => {
     const phone = makeStores(libraryWithCards(), origin)
     await runSync(phone)
     const etagBefore = files.get(SYNC_FILES.catalog)?.toString('base64')
+    const downloadsBefore = catalogBodyDownloads
     await runSync(phone)
     expect(files.get(SYNC_FILES.catalog)?.toString('base64')).toBe(etagBefore)
+    expect(catalogBodyDownloads).toBe(downloadsBefore)
     expect(phone.meta.get().lastSummary).toContain('仅进度')
   })
 })
