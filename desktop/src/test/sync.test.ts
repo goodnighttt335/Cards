@@ -55,8 +55,11 @@ beforeAll(async () => {
     const bytes = files.get(name)
     if (method === 'HEAD') {
       if (!bytes) return void res.writeHead(404).end()
-      // Mimic 坚果云: HEAD omits ETag, so ETag-based skipping must use conditional GET.
-      return void res.writeHead(200, { 'Content-Length': String(bytes.length) }).end()
+      // Mimic 坚果云: HEAD omits ETag but exposes Last-Modified, which is enough to skip the GET.
+      return void res.writeHead(200, {
+        'Content-Length': String(bytes.length),
+        'Last-Modified': 'Tue, 08 Dec 2026 10:01:56 GMT',
+      }).end()
     }
     if (method === 'GET') {
       if (!bytes) return void res.writeHead(404).end()

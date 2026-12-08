@@ -16,14 +16,7 @@ import {
 import { mergeCatalog, mergeLibraries, mergeProgress } from '../shared/merge'
 import { SYNC_FILES } from '../shared/syncTypes'
 import type { Stores } from './store'
-import {
-  ensureFolder,
-  getBytes,
-  getBytesIfChanged,
-  headMeta,
-  putBytes,
-  type ConditionalBytes,
-} from './webdav'
+import { ensureFolder, getBytes, headMeta, putBytes, remoteVersion } from './webdav'
 
 export function catalogHash(catalog: CatalogSnapshot): string {
   return createHash('sha256').update(encodeCatalog(catalog), 'utf8').digest('hex')
@@ -35,10 +28,6 @@ function zip(text: string): Buffer {
 
 function unzip(bytes: Buffer): string {
   return gunzipSync(bytes).toString('utf8')
-}
-
-function asConditional(got: { bytes: Buffer; etag: string | null } | null): ConditionalBytes | null {
-  return got ? { notModified: false, bytes: got.bytes, etag: got.etag } : null
 }
 
 function formatSize(bytes: number): string {
@@ -65,45 +54,49 @@ export async function runSync(stores: Stores): Promise<string> {
   let finalCatalog: CatalogSnapshot
   let catalogUpdatedFromRemote = false
   let skipCatalog = false
-  let newEtag: string | null = meta.catalogEtag
+  let newVersion: string | null = meta.catalogEtag
 
   if (!remoteCatalogMeta) {
     // First sync from this device: publish the local catalog and progress.
     const catalogBytes = zip(encodeCatalog(localCatalog))
     const progressBytes = zip(encodeProgress(localProgress))
     bytesTransferred += catalogBytes.length + progressBytes.length
-    newEtag = (await putBytes(cfg, SYNC_FILES.catalog, catalogBytes)) ?? null
+    const putEtag = await putBytes(cfg, SYNC_FILES.catalog, catalogBytes)
     await putBytes(cfg, SYNC_FILES.progress, progressBytes)
+    const fresh = await headMeta(cfg, SYNC_FILES.catalog)
+    newVersion = fresh ? remoteVersion(fresh) : (putEtag ?? null)
     finalCatalog = localCatalog
   } else {
-    const cachedEtag = meta.catalogEtag
-    const useConditional = cachedEtag != null && meta.catalogHash === localHash
-    const catalogResult = useConditional
-      ? await getBytesIfChanged(cfg, SYNC_FILES.catalog, cachedEtag!)
-      : asConditional(await getBytes(cfg, SYNC_FILES.catalog))
+    const cachedVersion = meta.catalogEtag
+    const remoteVersionValue = remoteVersion(remoteCatalogMeta)
+    skipCatalog =
+      remoteVersionValue != null &&
+      remoteVersionValue === cachedVersion &&
+      meta.catalogHash === localHash
 
-    if (catalogResult?.notModified) {
-      // 304: the server confirmed the catalog is unchanged, no body was downloaded.
-      skipCatalog = true
+    if (skipCatalog) {
+      // HEAD alone confirmed the catalog is unchanged. No GET, not even a 304.
       finalCatalog = localCatalog
-      newEtag = cachedEtag
     } else {
-      const remoteCatalog = catalogResult?.bytes
-        ? decodeCatalog(unzip(catalogResult.bytes))
+      const got = await getBytes(cfg, SYNC_FILES.catalog)
+      const remoteCatalog = got
+        ? decodeCatalog(unzip(got.bytes))
         : { folders: [], decks: [], cards: [] }
-      if (catalogResult?.bytes) bytesTransferred += catalogResult.bytes.length
+      if (got) bytesTransferred += got.bytes.length
       finalCatalog = mergeCatalog(localCatalog, remoteCatalog)
       catalogUpdatedFromRemote = encodeCatalog(finalCatalog) !== encodeCatalog(localCatalog)
-      newEtag = catalogResult?.etag ?? cachedEtag ?? remoteCatalogMeta.etag
+      newVersion = remoteVersionValue ?? got?.etag ?? newVersion
       if (catalogUpdatedFromRemote) {
         const out = zip(encodeCatalog(finalCatalog))
         bytesTransferred += out.length
-        newEtag = (await putBytes(cfg, SYNC_FILES.catalog, out)) ?? newEtag
+        const putEtag = await putBytes(cfg, SYNC_FILES.catalog, out)
+        const fresh = await headMeta(cfg, SYNC_FILES.catalog)
+        newVersion = fresh ? remoteVersion(fresh) : (putEtag ?? newVersion)
       }
     }
   }
 
-  stores.meta.update((m) => ({ ...m, catalogHash: catalogHash(finalCatalog), catalogEtag: newEtag }))
+  stores.meta.update((m) => ({ ...m, catalogHash: catalogHash(finalCatalog), catalogEtag: newVersion }))
 
   const gotProgress = await getBytes(cfg, SYNC_FILES.progress)
   if (gotProgress) bytesTransferred += gotProgress.bytes.length
