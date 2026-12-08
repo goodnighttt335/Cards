@@ -117,49 +117,46 @@ class WebDavSyncStore(context: Context) {
 
                 val catalogBytes = SyncCodec.gzip(SyncCodec.encodeCatalog(finalCatalog))
                 val progressBytes = SyncCodec.gzip(SyncCodec.encodeProgress(finalProgress))
-                val etag = WebDavClient.putBytes(cfg, CATALOG_FILE, catalogBytes)
-                    ?: WebDavClient.headMeta(cfg, CATALOG_FILE)?.etag
+                val putEtag = WebDavClient.putBytes(cfg, CATALOG_FILE, catalogBytes)
                 WebDavClient.putBytes(cfg, PROGRESS_FILE, progressBytes)
                 bytesTransferred += catalogBytes.size + progressBytes.size
-                saveCatalogState(SyncCodec.catalogHash(finalCatalog), etag)
+                val version = WebDavClient.headMeta(cfg, CATALOG_FILE)?.version ?: putEtag
+                saveCatalogState(SyncCodec.catalogHash(finalCatalog), version)
 
                 "首次分片同步完成：共 ${finalData.cards.size} 张（传输 ${formatSize(bytesTransferred)}）"
             } else {
                 val cachedHash = prefs.getString(KEY_CATALOG_HASH, null)
-                val cachedEtag = prefs.getString(KEY_CATALOG_ETAG, null)
-                val useConditional = cachedEtag != null && cachedHash == localHash
-                val catalogResult = if (useConditional) {
-                    WebDavClient.getBytesIfChanged(cfg, CATALOG_FILE, cachedEtag)
-                } else {
-                    WebDavClient.getBytes(cfg, CATALOG_FILE)?.let {
-                        ConditionalBytes(false, it.first, it.second)
-                    }
-                }
+                val cachedVersion = prefs.getString(KEY_CATALOG_ETAG, null)
+                val remoteVersion = remoteCatalogMeta.version
+                val skipCatalog = remoteVersion != null &&
+                    remoteVersion == cachedVersion &&
+                    localHash == cachedHash
 
                 val finalCatalog: CatalogSnapshot
                 var catalogUpdatedFromRemote = false
-                val skipCatalog = catalogResult?.notModified == true
                 if (skipCatalog) {
-                    // 304: the server confirmed the catalog is unchanged, no body was downloaded.
+                    // HEAD alone confirmed the catalog is unchanged. No GET, not even a 304.
                     finalCatalog = localCatalog
                 } else {
-                    val remoteBytes = catalogResult?.bytes
-                    val remoteCatalog = if (remoteBytes != null) {
-                        bytesTransferred += remoteBytes.size
-                        SyncCodec.decodeCatalog(SyncCodec.gunzip(remoteBytes))
+                    val got = WebDavClient.getBytes(cfg, CATALOG_FILE)
+                    val remoteCatalog = if (got != null) {
+                        bytesTransferred += got.first.size
+                        SyncCodec.decodeCatalog(SyncCodec.gunzip(got.first))
                     } else {
                         CatalogSnapshot()
                     }
                     finalCatalog = mergeCatalog(localCatalog, remoteCatalog)
                     catalogUpdatedFromRemote = finalCatalog != localCatalog
-                    var newEtag = catalogResult?.etag ?: cachedEtag ?: remoteCatalogMeta.etag
+                    var newVersion = remoteVersion ?: got?.second
                     if (finalCatalog != remoteCatalog) {
                         val catalogBytes = SyncCodec.gzip(SyncCodec.encodeCatalog(finalCatalog))
                         bytesTransferred += catalogBytes.size
-                        newEtag = WebDavClient.putBytes(cfg, CATALOG_FILE, catalogBytes)
-                            ?: WebDavClient.headMeta(cfg, CATALOG_FILE)?.etag
+                        val putEtag = WebDavClient.putBytes(cfg, CATALOG_FILE, catalogBytes)
+                        newVersion = WebDavClient.headMeta(cfg, CATALOG_FILE)?.version
+                            ?: putEtag
+                            ?: newVersion
                     }
-                    saveCatalogState(SyncCodec.catalogHash(finalCatalog), newEtag)
+                    saveCatalogState(SyncCodec.catalogHash(finalCatalog), newVersion)
                 }
 
                 val remoteProgressPair = WebDavClient.getBytes(cfg, PROGRESS_FILE)
