@@ -380,6 +380,19 @@ private fun runChecks() {
             Card("b", "d", "名前", "**なまえ**\n名字").offlineAudioEntry(),
     )
 
+    println("Spelling")
+    val jpPrompt = Card("s1", "d", "町民", "ちょうみん\n镇上的居民\n\n町民が…").spellPrompt()
+    check(
+        "extracts Japanese kana target and meaning",
+        jpPrompt != null && jpPrompt.target == "ちょうみん" && jpPrompt.kanjiHint == "町民" && jpPrompt.meaning.contains("镇上的居民"),
+    )
+    val enPrompt = Card("s2", "d", "apple", "苹果").spellPrompt()
+    check("extracts English word target", enPrompt != null && enPrompt.target == "apple" && enPrompt.meaning == "苹果")
+    check("skips Chinese encyclopedia card", Card("s3", "d", "法国(France)", "巴黎(Paris)").spellPrompt() == null)
+    val tiles = buildSpellTiles("ちょうみん", listOf("わたし", "にほんご"), random = kotlin.random.Random(1))
+    check("tiles contain all target chars plus distractors", tiles.size == "ちょうみん".length + 4 && "ちょうみん".all { ch -> ch.toString() in tiles })
+    check("spelling comparison ignores whitespace/case", isSpellCorrect(" Apple ", "apple") && !isSpellCorrect("aple", "apple"))
+
     println("Zip")
     val zip = lib2.exportZip()
     val names = java.util.zip.ZipInputStream(zip.inputStream()).use { z -> generateSequence { z.nextEntry }.map { it.name }.toList() }

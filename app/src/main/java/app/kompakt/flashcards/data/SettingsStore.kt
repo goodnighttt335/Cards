@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class TextSize(val label: String) { SMALL("小"), MEDIUM("中"), LARGE("大") }
 
+enum class SpellInputMode(val label: String) { TILES("点选拼块"), KEYBOARD("键盘输入") }
+
 /** Items in the bottom navigation strip. Home and Settings can't be hidden. */
 enum class NavTab(val label: String, val hideable: Boolean) {
     LIBRARY("首页", false),
@@ -88,6 +90,8 @@ data class AppSettings(
     val dailyNewLimit: Int = 0,
     val deckDailyNewLimits: Map<String, Int> = emptyMap(),
     val autoPlayAudio: Boolean = true,
+    val spellInputMode: SpellInputMode = SpellInputMode.TILES,
+    val spellShowKanjiHint: Boolean = false,
     val practiceFilters: Set<PracticeFilter> = emptySet(),
 ) {
     val visibleTabs: List<NavTab> get() = tabOrder.filter { it !in hiddenTabs }
@@ -162,6 +166,8 @@ class SettingsStore(context: Context) {
                 next.deckDailyNewLimits.entries.map { (id, limit) -> "$id=$limit" }.toSet(),
             )
             .putBoolean(KEY_AUTO_PLAY_AUDIO, next.autoPlayAudio)
+            .putString(KEY_SPELL_INPUT_MODE, next.spellInputMode.name)
+            .putBoolean(KEY_SPELL_KANJI_HINT, next.spellShowKanjiHint)
             .putStringSet(KEY_PRACTICE_FILTERS, next.practiceFilters.map { it.name }.toSet())
             .apply()
     }
@@ -229,6 +235,10 @@ class SettingsStore(context: Context) {
                     id to limit
                 }.toMap(),
             autoPlayAudio = prefs.getBoolean(KEY_AUTO_PLAY_AUDIO, defaults.autoPlayAudio),
+            spellInputMode = runCatching {
+                SpellInputMode.valueOf(prefs.getString(KEY_SPELL_INPUT_MODE, null) ?: defaults.spellInputMode.name)
+            }.getOrDefault(defaults.spellInputMode),
+            spellShowKanjiHint = prefs.getBoolean(KEY_SPELL_KANJI_HINT, defaults.spellShowKanjiHint),
             practiceFilters = prefs.getStringSet(KEY_PRACTICE_FILTERS, emptySet()).orEmpty()
                 .mapNotNull { n -> PracticeFilter.entries.firstOrNull { it.name == n } }.toSet(),
         )
@@ -276,6 +286,8 @@ class SettingsStore(context: Context) {
         const val KEY_DAILY_NEW_LIMIT = "dailyNewLimit"
         const val KEY_DECK_DAILY_LIMITS = "deckDailyNewLimits"
         const val KEY_AUTO_PLAY_AUDIO = "autoPlayAudio"
+        const val KEY_SPELL_INPUT_MODE = "spellInputMode"
+        const val KEY_SPELL_KANJI_HINT = "spellShowKanjiHint"
         const val KEY_PRACTICE_FILTERS = "practiceFilters"
     }
 }

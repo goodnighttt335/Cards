@@ -33,6 +33,7 @@ import app.kompakt.flashcards.R
 import app.kompakt.flashcards.core.Card
 import app.kompakt.flashcards.core.deck
 import app.kompakt.flashcards.core.japaneseReading
+import app.kompakt.flashcards.core.spellPrompt
 import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.todayStudied
 import app.kompakt.flashcards.core.toggleStar
@@ -60,6 +61,9 @@ fun TodayStudiedScreen(
     val hasPack = remember(playback) { playback.hasPack() }
 
     val list = if (tab == 0) today.learned else today.reviewed
+    val spellIds = remember(today) {
+        (today.learned + today.reviewed).filter { it.spellPrompt() != null }.map { it.id }
+    }
 
     ScreenScaffold(
         title = title,
@@ -109,6 +113,18 @@ fun TodayStudiedScreen(
                         if (index < list.lastIndex) ListDivider()
                     }
                 }
+            }
+        }
+        if (spellIds.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ScreenPadding, vertical = 12.dp),
+            ) {
+                PrimaryButton("拼写自测 · ${spellIds.size}", {
+                    playback.stop()
+                    nav.go(Route.SpellQuiz(spellIds, "$title · 拼写自测"))
+                })
             }
         }
     }

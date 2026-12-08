@@ -62,6 +62,7 @@ sealed interface Route {
     /** Every card in a deck, on its own page (so answers aren't on the deck screen). */
     data class AllCards(val deckId: String) : Route
     data class TodayStudied(val deckIds: Set<String>? = null, val title: String = "今日已学") : Route
+    data class SpellQuiz(val cardIds: List<String>, val title: String = "拼写自测") : Route
 
     /**
      * Edit [cardId], or write a new card when it's null. A new card goes into [deckId]
@@ -192,6 +193,7 @@ fun FlashcardsRoot(store: LibraryStore, settingsStore: SettingsStore) {
                     is Route.Study -> StudyScreen(store, settingsStore, route, nav)
                     is Route.AllCards -> AllCardsScreen(store, route.deckId, nav)
                     is Route.TodayStudied -> TodayStudiedScreen(store, route.deckIds, route.title, nav)
+                    is Route.SpellQuiz -> SpellQuizScreen(store, settingsStore, route.cardIds, route.title, nav)
                     is Route.EditCard -> CardEditScreen(store, route.deckId, route.cardId, route.folderHint, nav)
                     is Route.MoveCard -> MoveCardScreen(store, route.cardId, nav)
                     is Route.MoveItem -> MoveItemScreen(store, route.deckIds, route.folderIds, nav)
@@ -203,7 +205,7 @@ fun FlashcardsRoot(store: LibraryStore, settingsStore: SettingsStore) {
 
         // The bar is everywhere except while studying.
         val top = stack.lastOrNull()
-        val showNav = !keyboardOpen && top !is Route.Study
+        val showNav = !keyboardOpen && top !is Route.Study && top !is Route.SpellQuiz
         if (showNav) {
             BottomNav(
                 tabs = settings.visibleTabs,

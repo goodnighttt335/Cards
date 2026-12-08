@@ -49,6 +49,7 @@ import app.kompakt.flashcards.R
 import app.kompakt.flashcards.data.LibraryStore
 import app.kompakt.flashcards.data.NavTab
 import app.kompakt.flashcards.data.SettingsStore
+import app.kompakt.flashcards.data.SpellInputMode
 import app.kompakt.flashcards.data.TextSize
 import com.mudita.mmd.components.buttons.ButtonMMD
 import com.mudita.mmd.components.buttons.OutlinedButtonMMD
@@ -110,6 +111,27 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
                     subtitle = "翻面后自动朗读当前单词（需有本地录音或系统日语语音）。",
                     checked = settings.autoPlayAudio,
                 ) { on -> settingsStore.update { it.copy(autoPlayAudio = on) } }
+            }
+            item(key = "spell-input-mode") {
+                Column {
+                    TextMMD(
+                        text = "拼写自测方式",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = 10.dp, bottom = 8.dp),
+                    )
+                    Choice(
+                        options = SpellInputMode.entries.map { it to it.label },
+                        selected = settings.spellInputMode,
+                    ) { mode -> settingsStore.update { it.copy(spellInputMode = mode) } }
+                }
+            }
+            item(key = "spell-kanji-hint") {
+                SwitchRow(
+                    title = "拼写时显示汉字提示",
+                    subtitle = "开启后，日语拼写自测会同时显示汉字。",
+                    checked = settings.spellShowKanjiHint,
+                ) { on -> settingsStore.update { it.copy(spellShowKanjiHint = on) } }
             }
             item(key = "h-display") { SectionHeader("显示") }
             item(key = "dark") {
