@@ -28,6 +28,7 @@ data class ReviewState(
     val reps: Int = 0,
     val lapses: Int = 0,
     val lastReview: Long = 0L,
+    val relearning: Boolean = false,
 ) {
     val isNew: Boolean get() = reps == 0
 

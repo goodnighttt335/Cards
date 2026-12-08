@@ -78,14 +78,14 @@ fun LibraryData.decksUnder(folderId: String?): List<Deck> {
     return decks.filter { it.folderId in ids }
 }
 
-fun Card.isDue(now: Long) = !review.isNew && review.due <= now
+fun Card.isDue(now: Long) = !review.isNew && (review.relearning || review.due <= now)
 
 fun LibraryData.counts(deckIds: Set<String>, now: Long): DeckCounts {
     var total = 0; var due = 0; var new = 0
     for (c in cards) {
         if (c.deckId !in deckIds) continue
         total++
-        if (c.review.isNew) new++ else if (c.review.due <= now) due++
+        if (c.review.isNew) new++ else if (c.isDue(now)) due++
     }
     return DeckCounts(total, due, new)
 }
@@ -96,7 +96,7 @@ fun LibraryData.countsByDeck(now: Long): Map<String, DeckCounts> {
     for (c in cards) {
         val a = totals.getOrPut(c.deckId) { IntArray(3) }
         a[0]++
-        if (c.review.isNew) a[2]++ else if (c.review.due <= now) a[1]++
+        if (c.review.isNew) a[2]++ else if (c.isDue(now)) a[1]++
     }
     return decks.associate { d -> d.id to (totals[d.id]?.let { DeckCounts(it[0], it[1], it[2]) } ?: DeckCounts()) }
 }
@@ -118,11 +118,29 @@ fun LibraryData.studyQueue(
     filters: Set<PracticeFilter> = emptySet(),
 ): List<Card> {
     val inScope = cards.filter { it.deckId in deckIds && it.matches(filters, now) }
-    val due = inScope.filter { it.isDue(now) }.sortedBy { it.review.due }
+    val due = inScope.filter { it.isDue(now) }
+        .sortedWith(compareBy<Card> { !it.review.relearning }.thenBy { it.review.due })
     val newCards = inScope.filter { it.review.isNew }
     if (!shuffle) return due + newCards.take(newLimit)
     // Shuffled: a random pick of new cards, mixed in with the due ones.
     return (due + newCards.shuffled(random).take(newLimit)).shuffled(random)
+}
+
+/**
+ * Re-inserts a card rated AGAIN or HARD a short distance ahead in the remaining queue
+ * instead of pushing it all the way to the very end.
+ */
+fun requeueCard(remaining: List<String>, cardId: String, rating: Rating): List<String> {
+    val offset = when (rating) {
+        Rating.AGAIN -> 3
+        Rating.HARD -> 8
+        Rating.GOOD, Rating.EASY -> return remaining
+    }.coerceAtMost(remaining.size)
+    return buildList(remaining.size + 1) {
+        addAll(remaining.subList(0, offset))
+        add(cardId)
+        addAll(remaining.subList(offset, remaining.size))
+    }
 }
 
 /** The Practice chips. None selected means "All". */
@@ -148,7 +166,7 @@ fun LibraryData.counts(deckIds: Set<String>, filters: Set<PracticeFilter>, now: 
     for (c in cards) {
         if (c.deckId !in deckIds || !c.matches(filters, now)) continue
         total++
-        if (c.review.isNew) new++ else if (c.review.due <= now) due++
+        if (c.review.isNew) new++ else if (c.isDue(now)) due++
     }
     return DeckCounts(total, due, new)
 }

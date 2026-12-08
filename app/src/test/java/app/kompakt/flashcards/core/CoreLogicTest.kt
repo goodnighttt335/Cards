@@ -325,6 +325,28 @@ private fun runChecks() {
     val legacy = LibraryCodec.decode("""{"version":1,"cards":[]}""")
     check("legacy libraries start with a full allowance", legacy.remainingNewCards(15, day) == 15)
 
+    println("Relearning & requeue")
+    run {
+        val sample = listOf("b", "c", "d", "e", "f", "g", "h", "i", "j", "k")
+        check("AGAIN inserts after 3 cards", requeueCard(sample, "a", Rating.AGAIN) == listOf("b", "c", "d", "a", "e", "f", "g", "h", "i", "j", "k"))
+        check("HARD inserts after 8 cards", requeueCard(sample, "a", Rating.HARD) == listOf("b", "c", "d", "e", "f", "g", "h", "i", "a", "j", "k"))
+        check("GOOD does not requeue", requeueCard(sample, "a", Rating.GOOD) == sample)
+        check("AGAIN on short queue appends to end", requeueCard(listOf("b"), "a", Rating.AGAIN) == listOf("b", "a"))
+
+        var l = LibraryData().importFiles(listOf(IncomingFile("D.txt", "w1 :: 1\nw2 :: 2\nw3 :: 3"))).first
+        val deckId = l.decks.first().id
+        val (c1, c2, _) = l.cards
+        l = l.setReview(c1.id, fsrs.next(c1.review, Rating.AGAIN, now), day)
+        l = l.setReview(c2.id, fsrs.next(c2.review, Rating.HARD, now), day)
+        val persisted = LibraryCodec.decode(LibraryCodec.encode(l))
+        check("relearning persists across codec", persisted.cards.first { it.id == c1.id }.review.relearning && persisted.cards.first { it.id == c2.id }.review.relearning)
+        val resumed = persisted.studyQueue(setOf(deckId), now + 1_000L, persisted.remainingNewCards(1, day))
+        check("relearning cards reappear immediately on re-entry even before 10m/1d", resumed.map { it.id }.take(2).toSet() == setOf(c1.id, c2.id))
+        check("counts include relearning cards as due", persisted.counts(setOf(deckId), now + 1_000L).due == 2)
+        val passed = persisted.setReview(c1.id, fsrs.next(persisted.cards.first { it.id == c1.id }.review, Rating.GOOD, now + 2_000L), day)
+        check("GOOD clears relearning", !passed.cards.first { it.id == c1.id }.review.relearning)
+    }
+
     println("Codec")
     val json = LibraryCodec.encode(lib2)
     val decoded = LibraryCodec.decode(json)

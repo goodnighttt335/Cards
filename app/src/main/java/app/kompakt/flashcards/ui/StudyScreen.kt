@@ -67,6 +67,7 @@ import app.kompakt.flashcards.core.japaneseReading
 import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.nextDue
 import app.kompakt.flashcards.core.remainingNewCards
+import app.kompakt.flashcards.core.requeueCard
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.setReview
 import app.kompakt.flashcards.core.studyDay
@@ -183,7 +184,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                 counted = !repeat,
             ),
         )
-        queue = if (repeat) queue.drop(1) + card.id else queue.drop(1)
+        queue = requeueCard(queue.drop(1), card.id, rating)
         if (!repeat) studied++
         revealed = false
     }
