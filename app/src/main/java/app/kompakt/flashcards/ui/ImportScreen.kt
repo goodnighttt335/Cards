@@ -407,7 +407,7 @@ private fun isImportableFile(name: String): Boolean {
 @Composable
 fun ImportScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navigator, showBack: Boolean) {
     val importer = rememberImporter(store, onExported = { settingsStore.markBackedUp() })
-    ScreenScaffold(title = "导入", onBack = if (showBack) nav::back else null) {
+    ScreenScaffold(title = "同步与导入", onBack = if (showBack) nav::back else null) {
         Column(
             Modifier
                 .weight(1f)
@@ -415,10 +415,11 @@ fun ImportScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navigat
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = ScreenPadding),
         ) {
+            WebDavSyncSection(store)
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 28.dp, bottom = 22.dp),
+                    .padding(top = 12.dp, bottom = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 TextMMD(text = "导入卡片", fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
