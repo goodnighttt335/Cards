@@ -7,7 +7,11 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class TextSize(val label: String) { SMALL("小"), MEDIUM("中"), LARGE("大") }
 
-enum class SpellInputMode(val label: String) { TILES("点选拼块"), KEYBOARD("键盘输入") }
+enum class SpellInputMode(val label: String) {
+    AUTO("自动（英语键盘 / 日语拼块）"),
+    TILES("点选拼块"),
+    KEYBOARD("键盘输入"),
+}
 
 /** Items in the bottom navigation strip. Home and Settings can't be hidden. */
 enum class NavTab(val label: String, val hideable: Boolean) {
@@ -90,7 +94,7 @@ data class AppSettings(
     val dailyNewLimit: Int = 0,
     val deckDailyNewLimits: Map<String, Int> = emptyMap(),
     val autoPlayAudio: Boolean = true,
-    val spellInputMode: SpellInputMode = SpellInputMode.TILES,
+    val spellInputMode: SpellInputMode = SpellInputMode.AUTO,
     val spellShowKanjiHint: Boolean = false,
     val practiceFilters: Set<PracticeFilter> = emptySet(),
 ) {
@@ -286,7 +290,7 @@ class SettingsStore(context: Context) {
         const val KEY_DAILY_NEW_LIMIT = "dailyNewLimit"
         const val KEY_DECK_DAILY_LIMITS = "deckDailyNewLimits"
         const val KEY_AUTO_PLAY_AUDIO = "autoPlayAudio"
-        const val KEY_SPELL_INPUT_MODE = "spellInputMode"
+        const val KEY_SPELL_INPUT_MODE = "spellInputModeV2"
         const val KEY_SPELL_KANJI_HINT = "spellShowKanjiHint"
         const val KEY_PRACTICE_FILTERS = "practiceFilters"
     }

@@ -119,7 +119,12 @@ fun SpellQuizScreen(
         }
     }
 
-    val userAnswer = if (settings.spellInputMode == SpellInputMode.TILES) {
+    val useTiles = when (settings.spellInputMode) {
+        SpellInputMode.AUTO -> prompt?.isJapanese == true
+        SpellInputMode.TILES -> true
+        SpellInputMode.KEYBOARD -> false
+    }
+    val userAnswer = if (useTiles) {
         pickedIndices.joinToString("") { idx -> tiles.getOrElse(idx) { "" } }
     } else {
         typedInput
@@ -213,7 +218,7 @@ fun SpellQuizScreen(
             Spacer(Modifier.height(22.dp))
 
             if (!checked) {
-                if (settings.spellInputMode == SpellInputMode.TILES) {
+                if (useTiles) {
                     val slotShape = RoundedCornerShape(8.dp)
                     Box(
                         modifier = Modifier
@@ -274,7 +279,7 @@ fun SpellQuizScreen(
                         onValueChange = { typedInput = it },
                         singleLine = true,
                         placeholder = { TextMMD("输入拼写…") },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { submitCheck() }),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -325,7 +330,7 @@ fun SpellQuizScreen(
         Column(Modifier.padding(start = ScreenPadding, end = ScreenPadding, bottom = ScreenPadding, top = 8.dp)) {
             if (!checked) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (settings.spellInputMode == SpellInputMode.TILES) {
+                    if (useTiles) {
                         SecondaryButton(
                             text = "退格",
                             enabled = pickedIndices.isNotEmpty(),
