@@ -187,6 +187,7 @@ object LibraryCodec {
                     "due" to r.due, "s" to r.stability, "d" to r.difficulty,
                     "reps" to r.reps, "lapses" to r.lapses, "last" to r.lastReview,
                     "relearn" to r.relearning,
+                    "firstDay" to r.firstStudyDay,
                     "star" to it.starred,
                 )
             },
@@ -222,6 +223,7 @@ object LibraryCodec {
                         reps = it.long("reps").toInt(), lapses = it.long("lapses").toInt(),
                         lastReview = it.long("last"),
                         relearning = it["relearn"] == true,
+                        firstStudyDay = it.long("firstDay"),
                     ),
                     starred = it["star"] == true,
                 )

@@ -353,6 +353,14 @@ private fun runChecks() {
         check("counts include AGAIN relearning card as due", persisted.counts(setOf(deckId), now + 1_000L).due == 1)
         val passed = persisted.setReview(c1.id, fsrs.next(persisted.cards.first { it.id == c1.id }.review, Rating.GOOD, now + 2_000L), day)
         check("GOOD clears relearning", !passed.cards.first { it.id == c1.id }.review.relearning)
+        val studiedToday = passed.todayStudied(day, setOf(deckId))
+        check(
+            "todayStudied splits newly learned vs reviewed cards",
+            studiedToday.learned.map { it.id }.toSet() == setOf(c1.id, c2.id) && studiedToday.reviewed.isEmpty(),
+        )
+        val reviewedNextDay = passed.setReview(c1.id, fsrs.next(passed.cards.first { it.id == c1.id }.review, Rating.GOOD, now + DAY_MS), day + 1)
+        val nextDayStudied = reviewedNextDay.todayStudied(day + 1, setOf(deckId))
+        check("next-day review appears under reviewed, not learned", nextDayStudied.learned.isEmpty() && nextDayStudied.reviewed.map { it.id } == listOf(c1.id))
     }
 
     println("Codec")

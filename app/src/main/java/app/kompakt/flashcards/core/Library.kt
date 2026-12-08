@@ -302,6 +302,21 @@ fun LibraryData.sessionNewLimit(day: Long, deckIds: Set<String>, limitForDeck: (
     return deckIds.sumOf { limitForDeck(it) }.coerceAtLeast(0)
 }
 
+data class TodayStudied(val learned: List<Card>, val reviewed: List<Card>) {
+    val total: Int get() = learned.size + reviewed.size
+}
+
+fun LibraryData.todayStudied(day: Long, deckIds: Set<String>? = null): TodayStudied {
+    val studiedToday = cards
+        .filter { (deckIds == null || it.deckId in deckIds) && !it.review.isNew && studyDay(it.review.lastReview) == day }
+        .sortedByDescending { it.review.lastReview }
+    val (learned, reviewed) = studiedToday.partition { card ->
+        val r = card.review
+        r.firstStudyDay == day || (r.firstStudyDay == 0L && r.reps == 1 && r.lapses == 0)
+    }
+    return TodayStudied(learned = learned, reviewed = reviewed)
+}
+
 fun LibraryData.newCardsStudiedOn(day: Long, deckIds: Set<String>? = null): Int {
     if (newStudyDay != day) return 0
     return if (deckIds == null) newCardsStudied else deckIds.sumOf { newCardsStudiedByDeck[it] ?: 0 }

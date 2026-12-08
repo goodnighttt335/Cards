@@ -61,6 +61,7 @@ sealed interface Route {
 
     /** Every card in a deck, on its own page (so answers aren't on the deck screen). */
     data class AllCards(val deckId: String) : Route
+    data class TodayStudied(val deckIds: Set<String>? = null, val title: String = "今日已学") : Route
 
     /**
      * Edit [cardId], or write a new card when it's null. A new card goes into [deckId]
@@ -190,6 +191,7 @@ fun FlashcardsRoot(store: LibraryStore, settingsStore: SettingsStore) {
                     is Route.Deck -> DeckScreen(store, settingsStore, route.id, nav)
                     is Route.Study -> StudyScreen(store, settingsStore, route, nav)
                     is Route.AllCards -> AllCardsScreen(store, route.deckId, nav)
+                    is Route.TodayStudied -> TodayStudiedScreen(store, route.deckIds, route.title, nav)
                     is Route.EditCard -> CardEditScreen(store, route.deckId, route.cardId, route.folderHint, nav)
                     is Route.MoveCard -> MoveCardScreen(store, route.cardId, nav)
                     is Route.MoveItem -> MoveItemScreen(store, route.deckIds, route.folderIds, nav)

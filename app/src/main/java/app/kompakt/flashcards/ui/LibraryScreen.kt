@@ -47,6 +47,7 @@ import app.kompakt.flashcards.core.childFolders
 import app.kompakt.flashcards.core.counts
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
+import app.kompakt.flashcards.core.todayStudied
 import app.kompakt.flashcards.core.countsByDeck
 import app.kompakt.flashcards.core.practiceCards
 import app.kompakt.flashcards.core.shift
@@ -167,6 +168,10 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
         selecting = false
         arranging = true
     }
+    val todayTotal = remember(data, day, folderId) {
+        val scope = if (folderId == null) null else data.decksUnder(folderId).map { it.id }.toSet()
+        data.todayStudied(day, scope).total
+    }
     val orderItems: List<Pair<String, () -> Unit>> = listOf("排序" to { startSorting() })
     val selectItems: List<Pair<String, () -> Unit>> = listOf(
         "选择" to { startSelecting(all = false) },
@@ -231,6 +236,10 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
                 )
             } else {
                 // These live in the navigation strip unless the user has hidden them there.
+                TextAction("今日已学 · $todayTotal") {
+                    val scope = if (folderId == null) null else data.decksUnder(folderId).map { it.id }.toSet()
+                    nav.go(Route.TodayStudied(scope, folder?.name?.let { "$it · 今日已学" } ?: "今日已学"))
+                }
                 if (NavTab.NEW !in settings.visibleTabs) {
                     IconAction(R.drawable.ic_add, "新建卡片、牌组或文件夹") { dialog = LibraryDialog.New }
                 }

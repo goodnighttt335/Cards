@@ -61,6 +61,7 @@ class Fsrs(private val targetRetention: Double = 0.9) {
             lapses = state.lapses + if (rating == Rating.AGAIN && !state.isNew) 1 else 0,
             lastReview = now,
             relearning = rating == Rating.AGAIN,
+            firstStudyDay = if (state.isNew) studyDay(now) else state.firstStudyDay,
         )
     }
 

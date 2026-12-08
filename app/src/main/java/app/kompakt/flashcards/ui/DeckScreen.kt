@@ -43,6 +43,7 @@ import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.remainingNewCards
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
+import app.kompakt.flashcards.core.todayStudied
 import app.kompakt.flashcards.core.deck
 import app.kompakt.flashcards.core.deleteDeck
 import app.kompakt.flashcards.core.folderChain
@@ -220,10 +221,18 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                 }
 
                 // The cards themselves stay a tap away, so the answers aren't in view here.
-                Box(Modifier.padding(top = 24.dp, bottom = 16.dp)) {
+                val todayCount = remember(data, day, deckId) { data.todayStudied(day, setOf(deckId)).total }
+                Column(
+                    Modifier.padding(top = 24.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     if (cards.isEmpty()) {
                         TextMMD(text = "还没有卡片", fontSize = 17.sp, color = MutedText)
                     } else {
+                        SeeMoreLink("今日已学 · $todayCount") {
+                            nav.go(Route.TodayStudied(setOf(deckId), "${deck.name} · 今日已学"))
+                        }
+                        Spacer(Modifier.height(4.dp))
                         SeeMoreLink("查看全部卡片") { nav.go(Route.AllCards(deckId)) }
                     }
                 }
