@@ -329,7 +329,7 @@ private fun runChecks() {
     run {
         val sample = listOf("b", "c", "d", "e", "f", "g", "h", "i", "j", "k")
         check("AGAIN inserts after 3 cards", requeueCard(sample, "a", Rating.AGAIN) == listOf("b", "c", "d", "a", "e", "f", "g", "h", "i", "j", "k"))
-        check("HARD inserts after 8 cards", requeueCard(sample, "a", Rating.HARD) == listOf("b", "c", "d", "e", "f", "g", "h", "i", "a", "j", "k"))
+        check("HARD does not requeue", requeueCard(sample, "a", Rating.HARD) == sample)
         check("GOOD does not requeue", requeueCard(sample, "a", Rating.GOOD) == sample)
         check("AGAIN on short queue appends to end", requeueCard(listOf("b"), "a", Rating.AGAIN) == listOf("b", "a"))
 
@@ -339,10 +339,10 @@ private fun runChecks() {
         l = l.setReview(c1.id, fsrs.next(c1.review, Rating.AGAIN, now), day)
         l = l.setReview(c2.id, fsrs.next(c2.review, Rating.HARD, now), day)
         val persisted = LibraryCodec.decode(LibraryCodec.encode(l))
-        check("relearning persists across codec", persisted.cards.first { it.id == c1.id }.review.relearning && persisted.cards.first { it.id == c2.id }.review.relearning)
+        check("AGAIN persists relearning while HARD does not", persisted.cards.first { it.id == c1.id }.review.relearning && !persisted.cards.first { it.id == c2.id }.review.relearning)
         val resumed = persisted.studyQueue(setOf(deckId), now + 1_000L, persisted.remainingNewCards(1, day))
-        check("relearning cards reappear immediately on re-entry even before 10m/1d", resumed.map { it.id }.take(2).toSet() == setOf(c1.id, c2.id))
-        check("counts include relearning cards as due", persisted.counts(setOf(deckId), now + 1_000L).due == 2)
+        check("AGAIN relearning card reappears immediately on re-entry", resumed.first().id == c1.id && resumed.none { it.id == c2.id })
+        check("counts include AGAIN relearning card as due", persisted.counts(setOf(deckId), now + 1_000L).due == 1)
         val passed = persisted.setReview(c1.id, fsrs.next(persisted.cards.first { it.id == c1.id }.review, Rating.GOOD, now + 2_000L), day)
         check("GOOD clears relearning", !passed.cards.first { it.id == c1.id }.review.relearning)
     }

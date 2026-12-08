@@ -174,7 +174,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
             revealed = false
             return
         }
-        val repeat = rating == Rating.AGAIN || rating == Rating.HARD
+        val repeat = rating == Rating.AGAIN
         record(
             Step(
                 cardId = card.id,

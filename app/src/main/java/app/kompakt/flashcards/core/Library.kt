@@ -131,11 +131,8 @@ fun LibraryData.studyQueue(
  * instead of pushing it all the way to the very end.
  */
 fun requeueCard(remaining: List<String>, cardId: String, rating: Rating): List<String> {
-    val offset = when (rating) {
-        Rating.AGAIN -> 3
-        Rating.HARD -> 8
-        Rating.GOOD, Rating.EASY -> return remaining
-    }.coerceAtMost(remaining.size)
+    if (rating != Rating.AGAIN) return remaining
+    val offset = 3.coerceAtMost(remaining.size)
     return buildList(remaining.size + 1) {
         addAll(remaining.subList(0, offset))
         add(cardId)
