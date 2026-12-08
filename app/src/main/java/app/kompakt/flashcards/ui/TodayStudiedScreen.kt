@@ -64,13 +64,16 @@ fun TodayStudiedScreen(
     val spellIds = remember(today) {
         (today.learned + today.reviewed).filter { it.spellPrompt() != null }.map { it.id }
     }
+    val canSpellFromHere = remember(deckIds, today) {
+        deckIds != null || (today.learned + today.reviewed).map { it.deckId }.distinct().size <= 1
+    }
 
     ScreenScaffold(
         title = title,
         subtitle = "今日新学 ${today.learned.size} 张 · 今日复习 ${today.reviewed.size} 张",
         onBack = nav::back,
         actions = {
-            if (spellIds.isNotEmpty()) {
+            if (canSpellFromHere && spellIds.isNotEmpty()) {
                 TextAction("拼写自测") {
                     playback.stop()
                     nav.go(Route.SpellQuiz(spellIds, "$title · 拼写自测"))

@@ -43,6 +43,7 @@ import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.remainingNewCards
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
+import app.kompakt.flashcards.core.spellPrompt
 import app.kompakt.flashcards.core.todayStudied
 import app.kompakt.flashcards.core.deck
 import app.kompakt.flashcards.core.deleteDeck
@@ -130,6 +131,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
+                val today = remember(data, day, deckId) { data.todayStudied(day, setOf(deckId)) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(30.dp))
                     TextMMD(text = c.total.toString(), fontSize = 52.sp, lineHeight = 56.sp, fontWeight = FontWeight.Bold)
@@ -218,10 +220,21 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                         )
                     }
 
+                    val todaySpellIds = remember(today) {
+                        (today.learned + today.reviewed).filter { it.spellPrompt() != null }.map { it.id }
+                    }
+                    if (todaySpellIds.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        SecondaryButton(
+                            text = "拼写自测 · ${todaySpellIds.size}",
+                            onClick = { nav.go(Route.SpellQuiz(todaySpellIds, "${deck.name} · 拼写自测")) },
+                        )
+                    }
+
                 }
 
                 // The cards themselves stay a tap away, so the answers aren't in view here.
-                val todayCount = remember(data, day, deckId) { data.todayStudied(day, setOf(deckId)).total }
+                val todayCount = today.total
                 Column(
                     Modifier.padding(top = 24.dp, bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
