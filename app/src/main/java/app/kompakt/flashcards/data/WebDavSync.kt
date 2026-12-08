@@ -127,25 +127,32 @@ class WebDavSyncStore(context: Context) {
             } else {
                 val cachedHash = prefs.getString(KEY_CATALOG_HASH, null)
                 val cachedEtag = prefs.getString(KEY_CATALOG_ETAG, null)
-                val skipCatalog = remoteCatalogMeta.etag != null &&
-                    remoteCatalogMeta.etag == cachedEtag &&
-                    localHash == cachedHash
+                val useConditional = cachedEtag != null && cachedHash == localHash
+                val catalogResult = if (useConditional) {
+                    WebDavClient.getBytesIfChanged(cfg, CATALOG_FILE, cachedEtag)
+                } else {
+                    WebDavClient.getBytes(cfg, CATALOG_FILE)?.let {
+                        ConditionalBytes(false, it.first, it.second)
+                    }
+                }
 
                 val finalCatalog: CatalogSnapshot
                 var catalogUpdatedFromRemote = false
+                val skipCatalog = catalogResult?.notModified == true
                 if (skipCatalog) {
+                    // 304: the server confirmed the catalog is unchanged, no body was downloaded.
                     finalCatalog = localCatalog
                 } else {
-                    val got = WebDavClient.getBytes(cfg, CATALOG_FILE)
-                    val remoteCatalog = if (got != null) {
-                        bytesTransferred += got.first.size
-                        SyncCodec.decodeCatalog(SyncCodec.gunzip(got.first))
+                    val remoteBytes = catalogResult?.bytes
+                    val remoteCatalog = if (remoteBytes != null) {
+                        bytesTransferred += remoteBytes.size
+                        SyncCodec.decodeCatalog(SyncCodec.gunzip(remoteBytes))
                     } else {
                         CatalogSnapshot()
                     }
                     finalCatalog = mergeCatalog(localCatalog, remoteCatalog)
                     catalogUpdatedFromRemote = finalCatalog != localCatalog
-                    var newEtag = got?.second ?: remoteCatalogMeta.etag
+                    var newEtag = catalogResult?.etag ?: cachedEtag ?: remoteCatalogMeta.etag
                     if (finalCatalog != remoteCatalog) {
                         val catalogBytes = SyncCodec.gzip(SyncCodec.encodeCatalog(finalCatalog))
                         bytesTransferred += catalogBytes.size

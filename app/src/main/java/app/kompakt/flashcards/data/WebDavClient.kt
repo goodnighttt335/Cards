@@ -33,6 +33,8 @@ class WebDavException(message: String) : IOException(message)
 
 data class RemoteMeta(val size: Long, val etag: String?)
 
+data class ConditionalBytes(val notModified: Boolean, val bytes: ByteArray?, val etag: String?)
+
 internal object WebDavClient {
 
     private const val CONNECT_TIMEOUT_MS = 15_000
@@ -125,6 +127,32 @@ internal object WebDavClient {
             val bytes = conn.inputStream.use { it.readBytes() }
             val etag = conn.getHeaderField("ETag")?.trim()?.ifEmpty { null }
             return bytes to etag
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Conditional GET: 304 means the file is unchanged and no body is transferred. */
+    fun getBytesIfChanged(
+        config: WebDavConfig,
+        fileName: String,
+        ifNoneMatch: String,
+    ): ConditionalBytes? {
+        val conn = open(config, fileUrl(config, fileName), "GET").apply {
+            setRequestProperty("If-None-Match", ifNoneMatch)
+        }
+        try {
+            val code = conn.responseCode
+            val msg = conn.responseMessage.orEmpty()
+            checkAuth(code, msg)
+            if (code == 404) return null
+            if (code == 304) return ConditionalBytes(true, null, ifNoneMatch)
+            if (code !in 200..299) {
+                throw WebDavException("下载 $fileName 失败（HTTP $code $msg）")
+            }
+            val bytes = conn.inputStream.use { it.readBytes() }
+            val etag = conn.getHeaderField("ETag")?.trim()?.ifEmpty { null }
+            return ConditionalBytes(false, bytes, etag)
         } finally {
             conn.disconnect()
         }
