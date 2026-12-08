@@ -31,6 +31,8 @@ data class WebDavConfig(
 
 class WebDavException(message: String) : IOException(message)
 
+data class RemoteMeta(val size: Long, val etag: String?)
+
 internal object WebDavClient {
 
     private const val CONNECT_TIMEOUT_MS = 15_000
@@ -89,7 +91,10 @@ internal object WebDavClient {
         }
     }
 
-    fun headSize(config: WebDavConfig, fileName: String): Long? {
+    fun headSize(config: WebDavConfig, fileName: String): Long? =
+        headMeta(config, fileName)?.size
+
+    fun headMeta(config: WebDavConfig, fileName: String): RemoteMeta? {
         val conn = open(config, fileUrl(config, fileName), "HEAD")
         try {
             val code = conn.responseCode
@@ -100,7 +105,50 @@ internal object WebDavClient {
                 throw WebDavException("检查 $fileName 失败（HTTP $code $msg）")
             }
             val len = conn.contentLengthLong
-            return if (len >= 0L) len else -1L
+            val etag = conn.getHeaderField("ETag")?.trim()?.ifEmpty { null }
+            return RemoteMeta(if (len >= 0L) len else -1L, etag)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    fun getBytes(config: WebDavConfig, fileName: String): Pair<ByteArray, String?>? {
+        val conn = open(config, fileUrl(config, fileName), "GET")
+        try {
+            val code = conn.responseCode
+            val msg = conn.responseMessage.orEmpty()
+            checkAuth(code, msg)
+            if (code == 404) return null
+            if (code !in 200..299) {
+                throw WebDavException("下载 $fileName 失败（HTTP $code $msg）")
+            }
+            val bytes = conn.inputStream.use { it.readBytes() }
+            val etag = conn.getHeaderField("ETag")?.trim()?.ifEmpty { null }
+            return bytes to etag
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    fun putBytes(
+        config: WebDavConfig,
+        fileName: String,
+        bytes: ByteArray,
+        contentType: String = "application/gzip",
+    ): String? {
+        ensureFolder(config)
+        val conn = open(config, fileUrl(config, fileName), "PUT", contentType)
+        try {
+            conn.doOutput = true
+            conn.setFixedLengthStreamingMode(bytes.size)
+            conn.outputStream.use { it.write(bytes) }
+            val code = conn.responseCode
+            val msg = conn.responseMessage.orEmpty()
+            checkAuth(code, msg)
+            if (code !in 200..299) {
+                throw WebDavException("上传 $fileName 失败（HTTP $code $msg）")
+            }
+            return conn.getHeaderField("ETag")?.trim()?.ifEmpty { null }
         } finally {
             conn.disconnect()
         }
