@@ -69,6 +69,14 @@ fun TodayStudiedScreen(
         title = title,
         subtitle = "今日新学 ${today.learned.size} 张 · 今日复习 ${today.reviewed.size} 张",
         onBack = nav::back,
+        actions = {
+            if (spellIds.isNotEmpty()) {
+                TextAction("拼写自测") {
+                    playback.stop()
+                    nav.go(Route.SpellQuiz(spellIds, "$title · 拼写自测"))
+                }
+            }
+        },
     ) {
         Row(
             modifier = Modifier
@@ -113,18 +121,6 @@ fun TodayStudiedScreen(
                         if (index < list.lastIndex) ListDivider()
                     }
                 }
-            }
-        }
-        if (spellIds.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding, vertical = 12.dp),
-            ) {
-                PrimaryButton("拼写自测 · ${spellIds.size}", {
-                    playback.stop()
-                    nav.go(Route.SpellQuiz(spellIds, "$title · 拼写自测"))
-                })
             }
         }
     }
