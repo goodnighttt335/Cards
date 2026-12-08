@@ -72,6 +72,7 @@ class WebDavSyncStore(context: Context) {
             val cfg = _status.value.config
             require(cfg.isConfigured) { "请先配置 WebDAV 账号与密码。" }
             val local = store.data.value
+            WebDavClient.ensureFolder(cfg)
             val remoteText = WebDavClient.getText(cfg, LIBRARY_FILE)
             val summary = if (remoteText == null) {
                 WebDavClient.putText(cfg, LIBRARY_FILE, LibraryCodec.encode(local))
@@ -110,6 +111,7 @@ class WebDavSyncStore(context: Context) {
             val cfg = _status.value.config
             require(cfg.isConfigured) { "请先配置 WebDAV 账号与密码。" }
             val audioFile = File(context.filesDir, AUDIO_FILE)
+            WebDavClient.ensureFolder(cfg)
             val remoteSize = WebDavClient.headSize(cfg, AUDIO_FILE)
             when {
                 remoteSize == null && !audioFile.exists() ->
