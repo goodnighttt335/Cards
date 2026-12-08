@@ -49,16 +49,29 @@ internal class OfflineAudioPack(private val context: Context) {
         }
     }
 
-    /** Atomically writes a new pack from [writeEntries], preserving any existing pack if none are written. */
-    fun writePack(writeEntries: (ZipOutputStream) -> Int): Int {
+    /** Atomically writes new clips from [writeEntries], preserving existing clips not overwritten. */
+    fun writePack(writeEntries: (ZipOutputStream, MutableSet<String>) -> Int): Int {
         val temp = File.createTempFile("word-audio-", ".zip", context.filesDir)
         try {
             var count = 0
+            val writtenNames = HashSet<String>()
             ZipOutputStream(temp.outputStream().buffered()).use { zip ->
                 zip.putNextEntry(ZipEntry("cards-audio-v1"))
                 zip.write('1'.code)
                 zip.closeEntry()
-                count = writeEntries(zip)
+                count = writeEntries(zip, writtenNames)
+                if (count > 0 && file.isFile) {
+                    runCatching {
+                        ZipFile(file).use { existing ->
+                            for (entry in existing.entries()) {
+                                if (!wordEntry.matches(entry.name) || entry.name in writtenNames) continue
+                                zip.putNextEntry(ZipEntry(entry.name))
+                                existing.getInputStream(entry).use { it.copyTo(zip) }
+                                zip.closeEntry()
+                            }
+                        }
+                    }
+                }
             }
             if (count > 0) {
                 Files.move(temp.toPath(), file.toPath(), REPLACE_EXISTING, ATOMIC_MOVE)

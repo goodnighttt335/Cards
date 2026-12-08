@@ -92,10 +92,9 @@ internal object ApkgImport {
                 val audioClips = if (audioRefs.isEmpty()) {
                     0
                 } else {
-                    audioPack.writePack { out ->
+                    audioPack.writePack { out, writtenEntries ->
                         out.setLevel(Deflater.NO_COMPRESSION)
                         var written = 0
-                        val writtenEntries = HashSet<String>(audioRefs.size)
                         for ((targetEntry, mediaEntry) in audioRefs) {
                             val entry = zip.getEntry(mediaEntry) ?: continue
                             if (entry.size <= 0 || entry.size > 1024L * 1024L) continue
