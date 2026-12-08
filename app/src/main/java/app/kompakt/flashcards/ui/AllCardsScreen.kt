@@ -1,26 +1,38 @@
 package app.kompakt.flashcards.ui
 
-import app.kompakt.flashcards.core.RichText
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import app.kompakt.flashcards.R
 import app.kompakt.flashcards.core.Card
+import app.kompakt.flashcards.core.RichText
 import app.kompakt.flashcards.core.cardsOf
 import app.kompakt.flashcards.core.deck
 import app.kompakt.flashcards.core.deleteCard
 import app.kompakt.flashcards.core.folderChain
+import app.kompakt.flashcards.core.japaneseReading
 import app.kompakt.flashcards.core.toggleStar
 import app.kompakt.flashcards.data.LibraryStore
+import app.kompakt.flashcards.data.OfflineCardPlayback
 import com.mudita.mmd.components.lazy.LazyColumnMMD
 
 private sealed interface CardsDialog {
@@ -39,6 +51,8 @@ fun AllCardsScreen(store: LibraryStore, deckId: String, nav: Navigator) {
     }
     val cards = remember(data) { data.cardsOf(deckId) }
     var dialog by remember { mutableStateOf<CardsDialog?>(null) }
+    val playback = rememberCardPlayback()
+    val hasPack = remember(playback) { playback.hasPack() }
 
     ScreenScaffold(
         title = deck.name,
@@ -57,6 +71,9 @@ fun AllCardsScreen(store: LibraryStore, deckId: String, nav: Navigator) {
                             onClick = { nav.go(Route.EditCard(deckId, card.id)) },
                             onLongClick = { dialog = CardsDialog.Actions(card) },
                             onToggleStar = { store.update { it.toggleStar(card.id) } },
+                            onSpeak = if (hasPack || card.japaneseReading() != null) {
+                                { playback.play(card, card.japaneseReading()) }
+                            } else null,
                         )
                         if (index < cards.lastIndex) ListDivider()
                     }
@@ -93,4 +110,31 @@ fun AllCardsScreen(store: LibraryStore, deckId: String, nav: Navigator) {
             onDismiss = { dialog = null },
         )
     }
+}
+
+@Composable
+internal fun rememberCardPlayback(): OfflineCardPlayback {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val playback = remember(context) {
+        OfflineCardPlayback(context, scope) { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
+    val lifecycle = (context.findActivityComponent())?.lifecycle
+    DisposableEffect(playback, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) playback.stop()
+        }
+        lifecycle?.addObserver(observer)
+        onDispose {
+            lifecycle?.removeObserver(observer)
+            playback.close()
+        }
+    }
+    return playback
+}
+
+private tailrec fun Context.findActivityComponent(): ComponentActivity? = when (this) {
+    is ComponentActivity -> this
+    is ContextWrapper -> baseContext.findActivityComponent()
+    else -> null
 }

@@ -320,6 +320,7 @@ fun CardRow(
     onToggleStar: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     place: String? = null,
+    onSpeak: (() -> Unit)? = null,
 ) {
     ListRow(
         title = RichText.plain(card.front).replace('\n', ' '),
@@ -331,5 +332,15 @@ fun CardRow(
         bold = true,
         titleMaxLines = 2,
         leading = { StarButton(card.starred, onToggleStar) },
+        trailing = {
+            if (onSpeak != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconAction(R.drawable.ic_volume, "朗读单词", onClick = onSpeak)
+                    Chevron()
+                }
+            } else {
+                Chevron()
+            }
+        },
     )
 }

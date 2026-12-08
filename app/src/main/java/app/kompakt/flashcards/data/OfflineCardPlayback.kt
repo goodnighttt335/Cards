@@ -23,6 +23,8 @@ internal class OfflineCardPlayback(
     private var lookup: Job? = null
     private var player: MediaPlayer? = null
 
+    fun hasPack(): Boolean = pack.hasPack()
+
     suspend fun hasClip(card: Card): Boolean = withContext(Dispatchers.IO) {
         pack.hasClip(card.offlineAudioEntry())
     }
