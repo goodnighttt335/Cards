@@ -110,8 +110,10 @@ internal class OfflineAudioPack(private val context: Context) {
                     if (!wordEntry.matches(name)) continue
                     val entry = existing.getEntry(name) ?: continue
                     if (entry.size !in 1..MAX_CLIP_BYTES) continue
+                    val data = runCatching { existing.getInputStream(entry).use { it.readBytes() } }.getOrNull() ?: continue
+                    if (data.isEmpty() || data.size > MAX_CLIP_BYTES) continue
                     out.putNextEntry(ZipEntry(name))
-                    existing.getInputStream(entry).use { it.copyTo(out) }
+                    out.write(data)
                     out.closeEntry()
                 }
             }
