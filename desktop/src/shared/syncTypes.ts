@@ -16,6 +16,9 @@ export interface SyncMeta {
   config: WebDavConfig
   catalogHash: string | null
   catalogEtag: string | null
+  audioManifestEtag?: string | null
+  audioLocalCount?: number
+  appliedAudioPacks?: string[]
   lastSyncAt: number
   lastSummary: string | null
 }
@@ -25,6 +28,9 @@ export function defaultSyncMeta(): SyncMeta {
     config: { ...DEFAULT_WEBDAV_CONFIG },
     catalogHash: null,
     catalogEtag: null,
+    audioManifestEtag: null,
+    audioLocalCount: 0,
+    appliedAudioPacks: [],
     lastSyncAt: 0,
     lastSummary: null,
   }

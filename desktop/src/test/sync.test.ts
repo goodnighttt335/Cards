@@ -170,20 +170,22 @@ describe('end-to-end WebDAV sync between two devices', () => {
     packA.merge(new Map([[clip1, Buffer.from('audio-1')]]))
     packB.merge(new Map([[clip2, Buffer.from('audio-2')]]))
 
+    const metaA = makeStores(emptyLibrary(), origin).meta
+    const metaB = makeStores(emptyLibrary(), origin).meta
     const cfg = { serverUrl: origin, username: 'u', password: 'p', remoteFolder: '' }
-    const res1 = await syncAudioPack(cfg, packA)
+    const res1 = await syncAudioPack(cfg, packA, metaA)
     expect(res1).toContain('新增上传 1 条')
 
-    const res2 = await syncAudioPack(cfg, packB)
+    const res2 = await syncAudioPack(cfg, packB, metaB)
     expect(res2).toContain('新增下载 1 条')
     expect(res2).toContain('新增上传 1 条')
     expect(packB.listEntries()).toEqual(new Set([clip1, clip2]))
 
-    const res3 = await syncAudioPack(cfg, packA)
+    const res3 = await syncAudioPack(cfg, packA, metaA)
     expect(res3).toContain('新增下载 1 条')
     expect(packA.listEntries()).toEqual(new Set([clip1, clip2]))
 
-    const res4 = await syncAudioPack(cfg, packA)
-    expect(res4).toContain('离线音频已一致（共 2 条')
+    const res4 = await syncAudioPack(cfg, packA, metaA)
+    expect(res4).toContain('离线音频已一致（共 2 条 · 0 B）')
   })
 })

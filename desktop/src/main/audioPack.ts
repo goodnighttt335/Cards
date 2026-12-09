@@ -46,19 +46,23 @@ export class AudioPack {
     return set
   }
 
-  buildDeltaPack(entries: string[]): Buffer {
+  buildDeltaPack(entries: string[]): { buffer: Buffer; entries: string[] } {
     const zip = this.open()
     if (!zip) throw new Error('本地没有音频包。')
     const delta = new AdmZip()
     delta.addFile('cards-audio-v1', Buffer.from('1'))
+    const written: string[] = []
     for (const name of entries) {
       if (!WORD_ENTRY.test(name)) continue
       const entry = zip.getEntry(name)
       if (!entry) continue
       const data = entry.getData()
-      if (data.length > 0 && data.length <= MAX_CLIP_BYTES) delta.addFile(name, data)
+      if (data.length > 0 && data.length <= MAX_CLIP_BYTES) {
+        delta.addFile(name, data)
+        written.push(name)
+      }
     }
-    return delta.toBuffer()
+    return { buffer: delta.toBuffer(), entries: written }
   }
 
   mergeZipBuffer(bytes: Buffer): number {

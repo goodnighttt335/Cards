@@ -66,7 +66,7 @@ function registerIpc(): void {
     return '连接成功，远端目录已就绪。'
   })
   ipcMain.handle('sync:run', () => runSync(stores))
-  ipcMain.handle('sync:audio', () => syncAudioPack(stores.meta.get().config, audioPack))
+  ipcMain.handle('sync:audio', () => syncAudioPack(stores.meta.get().config, audioPack, stores.meta))
 
   ipcMain.handle('audio:status', () => audioPack.status())
   ipcMain.handle('audio:read', (_event, name: string) => audioPack.read(name))
