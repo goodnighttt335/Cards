@@ -124,6 +124,7 @@ export function SyncScreen({ ctx }: ScreenProps) {
       </div>
 
       <div className="sync-grid">
+      <div className="sync-col">
       <Section title="WebDAV 设置">
         <Field label="服务器地址">
           <input value={config.serverUrl} onChange={(e) => setConfig({ ...config, serverUrl: e.target.value })} />
@@ -149,7 +150,9 @@ export function SyncScreen({ ctx }: ScreenProps) {
           {ctx.meta.lastSummary ? ` · ${ctx.meta.lastSummary}` : ''}
         </p>
       </Section>
+      </div>
 
+      <div className="sync-col">
       <Section title="从电脑导入">
         <p className="hint">支持 .apkg（Anki 牌组与录音）、.txt / .md / .csv / .tsv（front :: back、Tab 分隔、Q: / A: 多行格式、Anki 纯文本导出），文件夹结构会变成牌组文件夹。</p>
         <p className="hint">导入 .apkg 时：已有牌组保持不变、不覆盖学习进度；缺失牌组才会新建；录音只补充缺失项。</p>
@@ -179,6 +182,7 @@ export function SyncScreen({ ctx }: ScreenProps) {
         </div>
         <p className="hint">建议文件名：{safeFileName('Cards', 'zip')}</p>
       </Section>
+      </div>
       </div>
     </div>
   )
