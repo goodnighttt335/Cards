@@ -25,23 +25,63 @@ export function stopSpeech(): void {
   if ('speechSynthesis' in window) window.speechSynthesis.cancel()
 }
 
-function speak(text: string, lang: string, sequence: number, onError?: (message: string) => void): void {
-  if (!('speechSynthesis' in window)) throw new Error('系统不支持语音朗读，请导入离线音频包。')
-  const utterance = new SpeechSynthesisUtterance(text)
-  utterance.lang = lang
-  const prefix = lang.slice(0, 2)
-  const voices = window.speechSynthesis.getVoices()
-  utterance.voice = voices.find((v) => v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase())
+let voicesPromise: Promise<SpeechSynthesisVoice[]> | null = null
+
+/**
+ * Chromium 首次调用 getVoices() 常常返回空数组：语音列表是异步枚举的。
+ * 必须等 voiceschanged（或最多 1.5 秒），否则会拿不到 voice 而静默不出声。
+ */
+function loadVoices(): Promise<SpeechSynthesisVoice[]> {
+  if (!('speechSynthesis' in window)) return Promise.resolve([])
+  const synth = window.speechSynthesis
+  const ready = synth.getVoices()
+  if (ready.length) return Promise.resolve(ready)
+  if (!voicesPromise) {
+    voicesPromise = new Promise<SpeechSynthesisVoice[]>((resolve) => {
+      let settled = false
+      const done = () => {
+        if (settled) return
+        settled = true
+        synth.removeEventListener('voiceschanged', done)
+        resolve(synth.getVoices())
+      }
+      synth.addEventListener('voiceschanged', done)
+      window.setTimeout(done, 1500)
+    })
+  }
+  return voicesPromise
+}
+
+const LANG_NAMES: Record<string, string> = { ja: '日语', en: '英语', zh: '中文' }
+
+async function speak(text: string, lang: string, sequence: number, onError?: (message: string) => void): Promise<void> {
+  if (!('speechSynthesis' in window)) throw new Error('此系统不支持语音朗读，请先导入离线音频包。')
+  const synth = window.speechSynthesis
+  const voices = await loadVoices()
+  if (sequence !== playSequence) return
+  const prefix = lang.slice(0, 2).toLowerCase()
+  const voice = voices.find((v) => v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase())
     ?? voices.find((v) => v.lang.toLowerCase().startsWith(prefix))
-    ?? null
+  if (!voice) {
+    // 没有对应语言的语音时，Chromium 会静默失败，必须主动报错，否则用户只会觉得“没声音”。
+    const name = LANG_NAMES[prefix] ?? '对应语言'
+    throw new Error(
+      voices.length
+        ? `系统未安装${name}语音（${lang}）。可在 Windows「设置 → 时间和语言 → 语音」添加，或导入这张卡所在牌组的录音。`
+        : '系统没有可用的语音引擎，请先导入离线音频包。',
+    )
+  }
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = voice.lang
+  utterance.voice = voice
   utterance.rate = 0.9
   utterance.onerror = (event) => {
     if (sequence === playSequence && event.error !== 'canceled' && event.error !== 'interrupted') {
-      onError?.(`系统语音朗读失败（${event.error}），请检查系统语音或导入离线音频包。`)
+      onError?.(`系统语音朗读失败（${event.error}），请检查系统语音设置或导入离线音频包。`)
     }
   }
-  window.speechSynthesis.cancel()
-  window.speechSynthesis.speak(utterance)
+  synth.cancel()
+  synth.speak(utterance)
 }
 
 /** Plays a local recording first, falling back to the OS voice like Android. */
@@ -62,6 +102,6 @@ export async function playCard(card: Card, onError?: (message: string) => void):
   }
   const text = speechText(card)
   if (!text) throw new Error('这张卡片没有可朗读的内容。')
-  speak(text, speechLanguage(card), sequence, onError)
+  await speak(text, speechLanguage(card), sequence, onError)
   return 'speech'
 }

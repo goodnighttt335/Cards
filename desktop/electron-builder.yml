@@ -1,0 +1,47 @@
+appId: app.cardsapp.cards.desktop
+productName: Cards
+copyright: Copyright © 2026 Cards
+
+directories:
+  output: release
+  buildResources: assets
+
+# 只打包编译产物与生产依赖；源码、测试、配置都不进 asar
+files:
+  - dist/**/*
+  - package.json
+  - '!**/*.map'
+
+asar: true
+# sql.js 运行时需要读取 wasm，放到 asar 外由 Electron 直接映射
+asarUnpack:
+  - node_modules/sql.js/dist/**
+
+extraResources:
+  - from: assets/icon.ico
+    to: icon.ico
+
+# 国内网络下走镜像下载 Electron 与 NSIS 工具链
+electronDownload:
+  mirror: https://npmmirror.com/mirrors/electron/
+
+win:
+  icon: assets/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Cards
+  artifactName: Cards-Setup-${version}.${ext}
+  uninstallDisplayName: Cards
+
+portable:
+  artifactName: Cards-${version}-portable.${ext}

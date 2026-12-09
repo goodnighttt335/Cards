@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ScreenProps } from '../model'
-import { Empty, Field, Section } from '../components'
+import { BackButton, Empty, Field, Section } from '../components'
 import {
   canMoveFolderInto,
   folderChain,
@@ -20,7 +20,7 @@ export function MoveCardScreen({ ctx, route }: ScreenProps) {
     <div className="page move-page">
       <div className="page-head">
         <div>
-          <button className="link" onClick={() => ctx.back()}>← 返回</button>
+          <BackButton onClick={() => ctx.back()} />
           <h1>移动卡片</h1>
           <p className="muted">{card.front} · 进度和星标会一起保留</p>
         </div>
@@ -62,7 +62,7 @@ export function MoveItemScreen({ ctx, route }: ScreenProps) {
     <div className="page move-page">
       <div className="page-head">
         <div>
-          <button className="link" onClick={() => ctx.back()}>← 返回</button>
+          <BackButton onClick={() => ctx.back()} />
           <h1>移动项目</h1>
           <p className="muted">
             {folderIds.length ? `${folderIds.length} 个文件夹` : ''}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ScreenProps } from '../model'
-import { Empty, RichText } from '../components'
+import { BackButton, Empty, RichText } from '../components'
 import { Fsrs, Rating } from '../../shared/fsrs'
 import {
   ALL_FILTERS,
@@ -27,6 +27,7 @@ export function StudyScreen({ ctx, route }: ScreenProps) {
   const [revealed, setRevealed] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [activeFilters, setActiveFilters] = useState<PracticeFilter>(filters ?? ALL_FILTERS)
+  const [audioHint, setAudioHint] = useState('')
 
   function buildQueue(): string[] {
     if (cardIds) return cardIds
@@ -54,7 +55,10 @@ export function StudyScreen({ ctx, route }: ScreenProps) {
   const card = currentId ? lib.cards.find((c) => c.id === currentId) : undefined
 
   useEffect(() => {
-    if (revealed && card && ctx.settings.autoPlayAudio) void playCard(card).catch(() => undefined)
+    setAudioHint('')
+    if (revealed && card && ctx.settings.autoPlayAudio) {
+      void playCard(card).catch((e) => setAudioHint(e instanceof Error ? e.message : String(e)))
+    }
     return () => stopSpeech()
   }, [card?.id, revealed, ctx.settings.autoPlayAudio])
 
@@ -70,7 +74,7 @@ export function StudyScreen({ ctx, route }: ScreenProps) {
     <div className="page study-page">
       <div className="page-head">
         <div>
-          <button className="link" onClick={() => ctx.back()}>← 返回</button>
+          <BackButton onClick={() => ctx.back()} />
           <h1>{title}{practice ? ' · 练习' : ''}</h1>
           <p className="muted">{queue.length}/{total} 待学</p>
         </div>
@@ -108,6 +112,7 @@ export function StudyScreen({ ctx, route }: ScreenProps) {
       ) : (
         <CardView card={card} revealed={revealed} onReveal={() => setRevealed(true)} fsrs={fsrs} onRate={rate} settings={ctx.settings} />
       )}
+      {audioHint && <p className="hint-line audio-hint">{audioHint}</p>}
     </div>
   )
 }

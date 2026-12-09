@@ -10,6 +10,7 @@ import { createStores, type Stores } from './store'
 import { runSync } from './sync'
 import { testConnection } from './webdav'
 import { AudioPack } from './audioPack'
+import { offlineAudioEntry } from '../shared/audio'
 import { syncAudioPack } from './audioSync'
 import { importApkg } from './apkgImport'
 import {
@@ -69,6 +70,16 @@ function registerIpc(): void {
   ipcMain.handle('sync:audio', () => syncAudioPack(stores.meta.get().config, audioPack, stores.meta))
 
   ipcMain.handle('audio:status', () => audioPack.status())
+  // 词库实际命中多少条录音：用来解释“为什么这个牌组没声音”
+  ipcMain.handle('audio:coverage', async () => {
+    const library = stores.library.get()
+    const names = audioPack.listEntries()
+    let covered = 0
+    for (const card of library.cards) {
+      if (names.has(await offlineAudioEntry(card))) covered++
+    }
+    return { cards: library.cards.length, covered, clips: names.size }
+  })
   ipcMain.handle('audio:read', (_event, name: string) => audioPack.read(name))
   ipcMain.handle('audio:import', async () => {
     const result = await dialog.showOpenDialog({
@@ -196,6 +207,8 @@ function createWindow(): void {
     minWidth: 640,
     minHeight: 480,
     title: 'Cards',
+    // 打包后图标随 extraResources 放在 resources/ 下，开发时直接读 build/
+    icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, '../../assets/icon.ico'),
     // 桌面端不应出现 File/Edit/View/Window/Help 这类网页式菜单栏
     autoHideMenuBar: true,
     webPreferences: {

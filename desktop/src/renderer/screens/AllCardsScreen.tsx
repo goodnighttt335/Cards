@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ScreenProps } from '../model'
-import { Confirm, Empty, Field, Modal, RichText } from '../components'
+import { BackButton, CardDetailModal, Confirm, Empty, Field, Modal, RichText } from '../components'
 import { deckOf } from '../../shared/libraryOps'
 import { newId, NEW_REVIEW, type Card } from '../../shared/types'
 import { VirtualCardList } from '../VirtualCardList'
@@ -17,6 +17,8 @@ export function AllCardsScreen({ ctx, route }: ScreenProps) {
   const [front, setFront] = useState('')
   const [back, setBack] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [detailCardId, setDetailCardId] = useState<string | null>(null)
+  const detailCard = detailCardId ? lib.cards.find((c) => c.id === detailCardId) : null
 
   const shown = query.trim()
     ? cards.filter((c) => `${c.front}\n${c.back}`.toLowerCase().includes(query.trim().toLowerCase()))
@@ -38,7 +40,7 @@ export function AllCardsScreen({ ctx, route }: ScreenProps) {
     <div className="page all-cards-page">
       <div className="page-head">
         <div>
-          <button className="link" onClick={() => ctx.back()}>← 返回</button>
+          <BackButton onClick={() => ctx.back()} />
           <h1>{deck?.name ?? '全部卡片'}</h1>
           <p className="muted">共 {cards.length} 张</p>
         </div>
@@ -55,7 +57,7 @@ export function AllCardsScreen({ ctx, route }: ScreenProps) {
         <VirtualCardList items={shown} itemKey={(c) => c.id}>
           {(c) => (
             <div className="item-row" role="listitem">
-              <button className="item-main" onClick={() => ctx.go({ kind: 'editCard', deckId: c.deckId, cardId: c.id })}>
+              <button className="item-main" onClick={() => setDetailCardId(c.id)}>
                 <RichText text={c.front} className="card-front" />
                 <RichText text={c.back} className="muted" />
               </button>
@@ -77,6 +79,19 @@ export function AllCardsScreen({ ctx, route }: ScreenProps) {
           <Field label="背面"><textarea rows={4} value={back} onChange={(e) => setBack(e.target.value)} /></Field>
           <p className="hint">可以用 **粗体** 和 *斜体*，第一行的假名读音会被拼写自测识别。</p>
         </Modal>
+      )}
+
+      {detailCard && (
+        <CardDetailModal
+          card={detailCard}
+          deckName={deck?.name ?? detailCard.deckId}
+          onToggleStar={() => ctx.toggleStar(detailCard.id)}
+          onEdit={() => {
+            setDetailCardId(null)
+            ctx.go({ kind: 'editCard', deckId: detailCard.deckId, cardId: detailCard.id })
+          }}
+          onClose={() => setDetailCardId(null)}
+        />
       )}
 
       {confirmDelete && (

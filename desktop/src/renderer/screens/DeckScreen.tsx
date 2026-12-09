@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ScreenProps } from '../model'
-import { Confirm, Empty, Field, Modal, RichText } from '../components'
+import { BackButton, Confirm, Empty, Field, Modal, RichText } from '../components'
 import { sessionNewLimit, studyQueueWithFilters } from '../../shared/libraryOps'
 import { dailyNewLimitFor, type AppSettings } from '../../shared/settings'
 import { deckOf, deckPath } from '../../shared/libraryOps'
@@ -64,7 +64,7 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
     <div className="page deck-page">
       <div className="page-head">
         <div>
-          <button className="link" onClick={() => ctx.back()}>← 返回</button>
+          <BackButton onClick={() => ctx.back()} />
           <h1>{deck.name}</h1>
           <p className="muted">{deckPath(lib, deck)} · {cards.length} 张卡片</p>
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ScreenProps } from '../model'
-import { Empty, RichText } from '../components'
+import { BackButton, Empty, RichText } from '../components'
 import { buildSpellTiles, isSpellCorrect, spellPrompt } from '../../shared/spelling'
 import { playCard, stopSpeech } from '../audio'
 import { SpeakButton } from '../SpeakButton'
@@ -69,7 +69,7 @@ export function SpellQuizScreen({ ctx, route }: ScreenProps) {
     <div className="page spell-page">
       <div className="page-head">
         <div>
-          <button className="link" onClick={() => ctx.back()}>← 返回</button>
+          <BackButton onClick={() => ctx.back()} />
           <h1>{route.title}</h1>
           <p className="muted">{Math.min(index + 1, eligible.length)}/{eligible.length} 可拼写 · 跳过 {skipped.length}</p>
         </div>

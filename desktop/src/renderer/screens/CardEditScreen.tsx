@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ScreenProps } from '../model'
-import { Confirm, Field, Section } from '../components'
+import { BackButton, Confirm, Field, Section } from '../components'
 import { NEW_REVIEW, newId, type Card } from '../../shared/types'
 import { SpeakButton } from '../SpeakButton'
 
@@ -38,7 +38,7 @@ export function CardEditScreen({ ctx, route }: ScreenProps) {
     <div className="page edit-page">
       <div className="page-head">
         <div>
-          <button className="link" onClick={() => ctx.back()}>← 返回</button>
+          <BackButton onClick={() => ctx.back()} />
           <h1>{isNew ? '新卡片' : '编辑卡片'}</h1>
         </div>
         <div className="page-actions">

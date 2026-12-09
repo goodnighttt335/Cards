@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import type { ScreenProps } from '../model'
-import { Empty, Field, RichText, Section } from '../components'
+import { CardDetailModal, Empty, Field, RichText, Section } from '../components'
 import { searchLibrary, DEFAULT_SEARCH_SCOPE, type SearchScope } from '../../shared/libraryOps'
 import { SpeakButton } from '../SpeakButton'
 
 export function SearchScreen({ ctx }: ScreenProps) {
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<SearchScope>(DEFAULT_SEARCH_SCOPE)
+  const [detailCardId, setDetailCardId] = useState<string | null>(null)
   const results = searchLibrary(ctx.library, query, scope)
+  const detailCard = detailCardId ? ctx.library.cards.find((c) => c.id === detailCardId) : null
+  const detailDeck = detailCard ? ctx.library.decks.find((d) => d.id === detailCard.deckId) : null
 
   return (
     <div className="page search-page">
@@ -60,7 +63,7 @@ export function SearchScreen({ ctx }: ScreenProps) {
           <ul className="item-list compact">
             {results.cards.map((c) => (
               <li key={c.id} className="item-row">
-                <button className="item-main" onClick={() => ctx.go({ kind: 'editCard', deckId: c.deckId, cardId: c.id })}>
+                <button className="item-main" onClick={() => setDetailCardId(c.id)}>
                   <RichText text={c.front} className="card-front" />
                   <RichText text={c.back} className="muted" />
                 </button>
@@ -69,6 +72,19 @@ export function SearchScreen({ ctx }: ScreenProps) {
             ))}
           </ul>
         </Section>
+      )}
+
+      {detailCard && (
+        <CardDetailModal
+          card={detailCard}
+          deckName={detailDeck?.name ?? detailCard.deckId}
+          onToggleStar={() => ctx.toggleStar(detailCard.id)}
+          onEdit={() => {
+            setDetailCardId(null)
+            ctx.go({ kind: 'editCard', deckId: detailCard.deckId, cardId: detailCard.id })
+          }}
+          onClose={() => setDetailCardId(null)}
+        />
       )}
     </div>
   )

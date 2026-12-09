@@ -1,7 +1,8 @@
 {
   "name": "cards-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
+  "author": "Cards",
   "description": "Desktop companion for Cards, speaking the same WebDAV sync protocol as the Android app.",
   "main": "dist/main/main/main.js",
   "scripts": {
@@ -10,7 +11,11 @@
     "build:renderer": "vite build",
     "build": "npm run typecheck && npm run build:main && npm run build:renderer",
     "test": "vitest run",
-    "start": "npm run build && electron ."
+    "start": "npm run build && electron .",
+    "icon": "node scripts/make-icon.js",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder --win",
+    "dist:portable": "npm run build && electron-builder --win portable"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.32",

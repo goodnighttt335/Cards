@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ScreenProps } from '../model'
-import { Empty, Modal, RichText, Section } from '../components'
+import { BackButton, CardDetailModal, Empty, RichText, Section } from '../components'
 import { todayStudied } from '../../shared/libraryOps'
 import { studyDay } from '../../shared/types'
 import { SpeakButton } from '../SpeakButton'
@@ -27,7 +27,7 @@ export function TodayScreen({ ctx, route }: ScreenProps) {
     <div className="page today-page">
       <div className="page-head">
         <div>
-          <button className="link" onClick={() => ctx.back()}>← 返回</button>
+          <BackButton onClick={() => ctx.back()} />
           <h1>{title}</h1>
           <p className="muted">今天共 {learned.length + reviewed.length} 张 · 新学 {learned.length} · 复习 {reviewed.length}</p>
         </div>
@@ -44,23 +44,13 @@ export function TodayScreen({ ctx, route }: ScreenProps) {
       <p className="hint">按本机日期统计；跨设备同步后，手机上今天已学的卡片也会显示在这里。</p>
 
       {detailCard && (
-        <Modal
-          title="卡片回顾"
+        <CardDetailModal
+          card={detailCard}
+          deckName={detailDeck?.name ?? detailCard.deckId}
+          onToggleStar={() => ctx.toggleStar(detailCard.id)}
+          onEdit={() => editCard(detailCard.id)}
           onClose={() => setDetailCardId(null)}
-          actions={
-            <>
-              <button onClick={() => ctx.toggleStar(detailCard.id)}>{detailCard.starred ? '★ 取消收藏' : '☆ 收藏'}</button>
-              <button onClick={() => editCard(detailCard.id)}>编辑</button>
-              <button className="active" onClick={() => setDetailCardId(null)}>关闭</button>
-            </>
-          }
-        >
-          <div className="card-detail">
-            <div className="card-detail-meta muted">{detailDeck?.name ?? detailCard.deckId} · 今天复习 {detailCard.review.reps} 次</div>
-            <div className="card-detail-front"><RichText text={detailCard.front} /><SpeakButton card={detailCard} /></div>
-            <div className="card-detail-back"><RichText text={detailCard.back} /></div>
-          </div>
-        </Modal>
+        />
       )}
     </div>
   )

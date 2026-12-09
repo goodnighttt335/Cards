@@ -4,12 +4,13 @@ import { Field, Section } from '../components'
 import type { WebDavConfig } from '../../shared/syncTypes'
 import { safeFileName } from '../../shared/importer'
 import { getAudioStatus, invalidateAudioStatus } from '../audio'
-import type { AudioStatus, ImportResult } from '../api'
+import type { AudioCoverage, AudioStatus, ImportResult } from '../api'
 
 export function SyncScreen({ ctx }: ScreenProps) {
   const [config, setConfig] = useState<WebDavConfig>(ctx.meta.config)
   const [passwordShown, setPasswordShown] = useState(false)
   const [audioStatus, setAudioStatus] = useState<AudioStatus | null>(null)
+  const [coverage, setCoverage] = useState<AudioCoverage | null>(null)
 
   useEffect(() => {
     const refresh = () => { void refreshAudio() }
@@ -20,7 +21,13 @@ export function SyncScreen({ ctx }: ScreenProps) {
 
   async function refreshAudio() {
     invalidateAudioStatus()
-    try { setAudioStatus(await getAudioStatus()) } catch { setAudioStatus(null) }
+    try {
+      setAudioStatus(await getAudioStatus())
+      setCoverage(await window.cards.getAudioCoverage())
+    } catch {
+      setAudioStatus(null)
+      setCoverage(null)
+    }
   }
 
   async function runLibrarySync() {
@@ -168,6 +175,12 @@ export function SyncScreen({ ctx }: ScreenProps) {
           与手机版共用 word-audio.zip。播放时优先查找本地录音，没有录音则使用系统日语/英语语音。
           {audioStatus ? ` 当前${audioStatus.exists ? `有 ${audioStatus.clips} 条录音（${(audioStatus.size / 1024 / 1024).toFixed(1)} MB）` : '没有音频包'}。` : ''}
         </p>
+        {coverage && (
+          <p className="hint">
+            词库共 {coverage.cards} 张卡片，其中 {coverage.covered} 张有录音
+            {coverage.covered === 0 ? '：当前牌组没有配套录音，只能使用系统语音；若系统未装日语语音就会没有声音。' : '，其余卡片使用系统语音。'}
+          </p>
+        )}
         <div className="row">
           <button onClick={() => void runAudioSync()} disabled={ctx.busy}>同步离线音频包</button>
           <button onClick={() => void importAudio()} disabled={ctx.busy}>导入音频包…</button>

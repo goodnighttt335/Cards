@@ -1,5 +1,19 @@
 import type { ReactNode } from 'react'
 import { parseRichText } from '../shared/richText'
+import type { Card } from '../shared/types'
+import { SpeakButton } from './SpeakButton'
+
+/** 页面左上角的统一返回入口，比裸文字链接更像原生客户端。 */
+export function BackButton({ onClick, label = '返回' }: { onClick: () => void; label?: string }) {
+  return (
+    <button type="button" className="back-btn" onClick={onClick}>
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+        <path d="M15 4.5 7.5 12 15 19.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span>{label}</span>
+    </button>
+  )
+}
 
 export function RichText({ text, className = '' }: { text: string; className?: string }) {
   const { text: plain, spans } = parseRichText(text)
@@ -107,4 +121,38 @@ export function Section({ title, children }: { title: string; children: ReactNod
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>
+}
+
+export function CardDetailModal({
+  card,
+  deckName,
+  onToggleStar,
+  onEdit,
+  onClose,
+}: {
+  card: Card
+  deckName: string
+  onToggleStar: () => void
+  onEdit: () => void
+  onClose: () => void
+}) {
+  return (
+    <Modal
+      title="卡片预览"
+      onClose={onClose}
+      actions={
+        <>
+          <button onClick={onToggleStar}>{card.starred ? '★ 取消收藏' : '☆ 收藏'}</button>
+          <button onClick={onEdit}>编辑</button>
+          <button className="active" onClick={onClose}>关闭</button>
+        </>
+      }
+    >
+      <div className="card-detail">
+        <div className="card-detail-meta muted">{deckName} · 复习 {card.review.reps} 次</div>
+        <div className="card-detail-front"><RichText text={card.front} /><SpeakButton card={card} /></div>
+        <div className="card-detail-back"><RichText text={card.back} /></div>
+      </div>
+    </Modal>
+  )
 }

@@ -16,6 +16,12 @@ export interface AudioStatus {
   size: number
 }
 
+export interface AudioCoverage {
+  cards: number
+  covered: number
+  clips: number
+}
+
 export interface ExportResult {
   cancelled: boolean
   path?: string
@@ -37,6 +43,7 @@ declare global {
       runSync: () => Promise<string>
       syncAudio: () => Promise<string>
       getAudioStatus: () => Promise<AudioStatus>
+      getAudioCoverage: () => Promise<AudioCoverage>
       readAudio: (name: string) => Promise<{ dataUrl: string } | null>
       importAudio: () => Promise<{ cancelled: boolean; clips: number }>
       exportAudio: () => Promise<{ cancelled: boolean; path?: string }>
