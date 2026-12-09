@@ -1,186 +1,168 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Fsrs, Rating } from '../shared/fsrs'
-import { counts, requeueAgain, studyQueue, type LibraryData } from '../shared/types'
-import type { SyncMeta, WebDavConfig } from '../shared/syncTypes'
-
-type Tab = 'decks' | 'settings'
-
-const RATING_BUTTONS: { rating: Rating; label: string }[] = [
-  { rating: Rating.AGAIN, label: '重来' },
-  { rating: Rating.HARD, label: '困难' },
-  { rating: Rating.GOOD, label: '记得' },
-  { rating: Rating.EASY, label: '很熟' },
-]
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { AppContext, Route } from './model'
+import { TAB_LABELS, visibleTabs, type AppSettings, type NavTab } from '../shared/settings'
+import { defaultSyncMeta, type SyncMeta } from '../shared/syncTypes'
+import { defaultSettings } from '../shared/settings'
+import { emptyLibrary, type LibraryData } from '../shared/types'
+import { LibraryScreen } from './screens/LibraryScreen'
+import { DeckScreen } from './screens/DeckScreen'
+import { StudyScreen } from './screens/StudyScreen'
+import { SpellQuizScreen } from './screens/SpellQuizScreen'
+import { AllCardsScreen } from './screens/AllCardsScreen'
+import { TodayScreen } from './screens/TodayScreen'
+import { StarredScreen } from './screens/StarredScreen'
+import { SearchScreen } from './screens/SearchScreen'
+import { CardEditScreen } from './screens/CardEditScreen'
+import { MoveCardScreen, MoveItemScreen } from './screens/MoveScreens'
+import { SyncScreen } from './screens/SyncScreen'
+import { SettingsScreen } from './screens/SettingsScreen'
 
 export default function App() {
-  const [library, setLibrary] = useState<LibraryData | null>(null)
-  const [meta, setMeta] = useState<SyncMeta | null>(null)
-  const [tab, setTab] = useState<Tab>('decks')
-  const [deckId, setDeckId] = useState<string | null>(null)
-  const [queue, setQueue] = useState<string[]>([])
-  const [sessionTotal, setSessionTotal] = useState(0)
-  const [revealed, setRevealed] = useState(false)
-  const [info, setInfo] = useState('')
+  const [library, setLibrary] = useState<LibraryData>(emptyLibrary)
+  const [settings, setSettings] = useState<AppSettings>(defaultSettings)
+  const [meta, setMeta] = useState<SyncMeta>(defaultSyncMeta)
+  const [tab, setTab] = useState<NavTab>('library')
+  const [stack, setStack] = useState<Route[]>([])
   const [busy, setBusy] = useState(false)
-  const [config, setConfig] = useState<WebDavConfig>({
-    serverUrl: 'https://dav.jianguoyun.com/dav/',
-    username: '',
-    password: '',
-    remoteFolder: 'CardsSync',
-  })
+  const [info, setInfo] = useState('')
 
-  const fsrs = useMemo(() => new Fsrs(), [])
+  const libraryRef = useRef(library)
+  const settingsRef = useRef(settings)
+  libraryRef.current = library
+  settingsRef.current = settings
 
   useEffect(() => {
-    Promise.all([window.cards.getLibrary(), window.cards.getSyncMeta()])
-      .then(([lib, m]) => {
+    Promise.all([window.cards.getLibrary(), window.cards.getSettings(), window.cards.getSyncMeta()])
+      .then(([lib, s, m]) => {
         setLibrary(lib)
+        libraryRef.current = lib
+        const merged = { ...defaultSettings(), ...s }
+        setSettings(merged)
+        settingsRef.current = merged
         setMeta(m)
-        setConfig(m.config)
       })
-      .catch((e) => setInfo(String(e)))
+      .catch((e) => setInfo(`加载失败：${e}`))
   }, [])
 
-  async function syncNow() {
-    setBusy(true)
-    setInfo('正在同步…')
-    try {
-      const summary = await window.cards.runSync()
-      const [lib, m] = await Promise.all([window.cards.getLibrary(), window.cards.getSyncMeta()])
-      setLibrary(lib)
-      setMeta(m)
-      setInfo(summary)
-    } catch (e) {
-      setInfo(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
+  useEffect(() => {
+    document.documentElement.style.fontSize = `${Math.round((settings.displayScale / 100) * 16)}px`
+    document.documentElement.classList.toggle('dark', settings.darkMode)
+  }, [settings.displayScale, settings.darkMode])
+
+  useEffect(() => {
+    if (!info) return
+    const id = window.setTimeout(() => setInfo(''), 10000)
+    return () => window.clearTimeout(id)
+  }, [info])
+
+  const refreshMeta = useCallback(async () => {
+    setMeta(await window.cards.getSyncMeta())
+  }, [])
+
+  const ctx: AppContext = {
+    library,
+    settings,
+    meta,
+    tab,
+    route: stack[stack.length - 1] ?? null,
+    busy,
+    info,
+    go: (route) => setStack((s) => [...s, route]),
+    back: () => setStack((s) => s.slice(0, -1)),
+    home: () => { setStack([]); setTab('library') },
+    selectTab: (next) => { setStack([]); setTab(next) },
+    updateLibrary: (fn) => {
+      const next = fn(libraryRef.current)
+      libraryRef.current = next
+      setLibrary(next)
+      window.cards.setLibrary(next).catch((e) => setInfo(String(e)))
+    },
+    updateSettings: (fn) => {
+      const next = fn(settingsRef.current)
+      settingsRef.current = next
+      setSettings(next)
+      window.cards.setSettings(next).catch((e) => setInfo(String(e)))
+    },
+    rateCard: async (cardId, rating) => {
+      const next = await window.cards.rateCard(cardId, rating)
+      libraryRef.current = next
+      setLibrary(next)
+    },
+    toggleStar: async (cardId) => {
+      const next = await window.cards.toggleStar(cardId)
+      libraryRef.current = next
+      setLibrary(next)
+    },
+    runSync: async () => {
+      setBusy(true)
+      setInfo('正在同步…')
+      try {
+        const summary = await window.cards.runSync()
+        const [lib, m] = await Promise.all([window.cards.getLibrary(), window.cards.getSyncMeta()])
+        libraryRef.current = lib
+        setLibrary(lib)
+        setMeta(m)
+        setInfo(summary)
+      } catch (e) {
+        setInfo(e instanceof Error ? e.message : String(e))
+      } finally {
+        setBusy(false)
+      }
+    },
+    exportDeck: async (deckId) => {
+      const result = await window.cards.exportDeck(deckId)
+      setInfo(result.cancelled ? '已取消导出' : `已导出到 ${result.path}`)
+    },
+    setInfo,
+    setBusy,
+    refreshMeta,
   }
 
-  function startDeck(id: string) {
-    if (!library) return
-    const cards = studyQueue(library, new Set([id]), Date.now(), 0, false)
-    setQueue(cards.map((c) => c.id))
-    setSessionTotal(cards.length)
-    setDeckId(id)
-    setRevealed(false)
-    setInfo('')
-  }
-
-  async function rate(rating: Rating) {
-    if (!library || queue.length === 0) return
-    const currentId = queue[0]
-    try {
-      const updated = await window.cards.rateCard(currentId, rating)
-      setLibrary(updated)
-      const remaining = queue.slice(1)
-      setQueue(rating === Rating.AGAIN ? requeueAgain(remaining, currentId) : remaining)
-      setRevealed(false)
-    } catch (e) {
-      setInfo(e instanceof Error ? e.message : String(e))
-    }
-  }
-
-  async function star() {
-    if (!library || queue.length === 0) return
-    try {
-      setLibrary(await window.cards.toggleStar(queue[0]))
-    } catch (e) {
-      setInfo(e instanceof Error ? e.message : String(e))
-    }
-  }
-
-  const activeDeck = library?.decks.find((d) => d.id === deckId)
-  const currentCard = library && queue.length ? library.cards.find((c) => c.id === queue[0]) : undefined
-  const now = Date.now()
+  const route = ctx.route
+  const tabs = visibleTabs(settings)
 
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">Cards <span>桌面版 · 原型</span></div>
+        <button className="brand" onClick={() => ctx.home()}>Cards <span>桌面版</span></button>
         <nav>
-          <button className={tab === 'decks' ? 'active' : ''} onClick={() => { setTab('decks'); setDeckId(null) }}>牌组</button>
-          <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>设置</button>
-          <button onClick={syncNow} disabled={busy}>{busy ? '同步中…' : '同步'}</button>
+          {tabs.map((t) => (
+            <button key={t} className={tab === t && !route ? 'active' : ''} onClick={() => ctx.selectTab(t)}>
+              {settings.showNavLabels ? TAB_LABELS[t] : t === 'library' ? '⌂' : t === 'starred' ? '★' : t === 'search' ? '⌕' : t === 'sync' ? '⇅' : '⚙'}
+            </button>
+          ))}
+          <button onClick={() => ctx.runSync()} disabled={busy}>{busy ? '同步中…' : '同步'}</button>
         </nav>
       </header>
 
-      {info && <div className="notice">{info}</div>}
+      {info && <div className="notice" onClick={() => setInfo('')}>{info}</div>}
 
-      {tab === 'settings' ? (
-        <main className="settings">
-          <h1>WebDAV 同步</h1>
-          <p className="hint">与手机版 feat/sync 分支使用同一套协议：catalog.json.gz + progress.json.gz。</p>
-          <label>服务器地址<input value={config.serverUrl} onChange={(e) => setConfig({ ...config, serverUrl: e.target.value })} /></label>
-          <label>账号<input value={config.username} onChange={(e) => setConfig({ ...config, username: e.target.value })} /></label>
-          <label>应用密码<input type="password" value={config.password} onChange={(e) => setConfig({ ...config, password: e.target.value })} /></label>
-          <label>远端目录<input value={config.remoteFolder} onChange={(e) => setConfig({ ...config, remoteFolder: e.target.value })} /></label>
-          <div className="row">
-            <button onClick={async () => {
-              const m = await window.cards.saveSyncConfig(config)
-              setMeta(m)
-              setInfo('设置已保存')
-            }}>保存</button>
-            <button onClick={async () => {
-              try { setInfo(await window.cards.testSync()) } catch (e) { setInfo(String(e)) }
-            }}>测试连接</button>
-            <button onClick={syncNow} disabled={busy}>立即同步</button>
-          </div>
-          <p className="hint">上次同步：{meta?.lastSyncAt ? new Date(meta.lastSyncAt).toLocaleString() : '从未'}</p>
-          {meta?.lastSummary && <p className="hint">{meta.lastSummary}</p>}
-        </main>
-      ) : deckId ? (
-        <main className="study">
-          <div className="study-head">
-            <button onClick={() => { setDeckId(null); setQueue([]) }}>← 牌组</button>
-            <span>{activeDeck?.name ?? deckId}　{queue.length}/{sessionTotal}</span>
-            <button onClick={star}>{currentCard?.starred ? '★' : '☆'}</button>
-          </div>
-          {currentCard ? (
-            <>
-              <div className="card">
-                <div className="front">{currentCard.front}</div>
-                {revealed && <div className="back">{currentCard.back}</div>}
-              </div>
-              {!revealed ? (
-                <button className="reveal" onClick={() => setRevealed(true)}>显示答案</button>
-              ) : (
-                <div className="ratings">
-                  {RATING_BUTTONS.map(({ rating, label }) => (
-                    <button key={rating} onClick={() => rate(rating)}>
-                      {label}<small>{fsrs.previewLabel(currentCard.review, rating, now)}</small>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="empty">这一轮完成了，可以同步进度。</div>
-          )}
-        </main>
-      ) : (
-        <main className="decks">
-          <h1>牌组</h1>
-          {!library || library.decks.length === 0 ? (
-            <p className="hint">词库为空。先点右上角「同步」，把手机上的牌组拉下来。</p>
-          ) : (
-            <ul>
-              {library.decks.map((deck) => {
-                const c = counts(library, new Set([deck.id]), now)
-                return (
-                  <li key={deck.id}>
-                    <button onClick={() => startDeck(deck.id)}>
-                      <strong>{deck.name}</strong>
-                      <span>共 {c.total} · 待学 {c.due} · 新卡 {c.new}</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          <p className="hint">原型范围：词库同步、FSRS 排期、四档评分、星标。暂不含导入、音频和拼写自测。</p>
-        </main>
-      )}
+      <main>
+        <ScreenFor ctx={ctx} tab={tab} route={route} />
+      </main>
     </div>
   )
+}
+
+function ScreenFor({ ctx, tab, route }: { ctx: AppContext; tab: NavTab; route: Route | null }) {
+  if (route) {
+    switch (route.kind) {
+      case 'folder': return <LibraryScreen ctx={ctx} route={route} />
+      case 'deck': return <DeckScreen ctx={ctx} route={route} />
+      case 'study': return <StudyScreen ctx={ctx} route={route} />
+      case 'spell': return <SpellQuizScreen ctx={ctx} route={route} />
+      case 'allCards': return <AllCardsScreen ctx={ctx} route={route} />
+      case 'today': return <TodayScreen ctx={ctx} route={route} />
+      case 'editCard': return <CardEditScreen ctx={ctx} route={route} />
+      case 'moveCard': return <MoveCardScreen ctx={ctx} route={route} />
+      case 'moveItem': return <MoveItemScreen ctx={ctx} route={route} />
+    }
+  }
+  switch (tab) {
+    case 'library': return <LibraryScreen ctx={ctx} />
+    case 'starred': return <StarredScreen ctx={ctx} />
+    case 'search': return <SearchScreen ctx={ctx} />
+    case 'sync': return <SyncScreen ctx={ctx} />
+    case 'settings': return <SettingsScreen ctx={ctx} />
+  }
 }
