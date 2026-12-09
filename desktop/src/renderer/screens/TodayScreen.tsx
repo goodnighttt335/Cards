@@ -34,7 +34,6 @@ export function TodayScreen({ ctx, route }: ScreenProps) {
         </div>
       </div>
 
-      {spelled.length > 0 && <p className="hint">今日默写考核 {spelled.length} 个词 · 待巩固 {spelled.filter((c) => c.spellReview!.relearning).length} 个</p>}
       {!learned.length && !reviewed.length && !spelled.length && <Empty>今天还没有学习记录。</Empty>}
 
       <Section title={`新学（${learned.length}）`}>

@@ -60,8 +60,6 @@ fun TodayStudiedScreen(
     val playback = rememberCardPlayback()
     val hasPack = remember(playback) { playback.hasPack() }
 
-    val spelled = data.cards.filter { c -> (deckIds == null || c.deckId in deckIds) &&
-        c.spellReview?.let { it.reps > 0 && studyDay(it.lastReview) == day } == true }
     val list = if (tab == 0) today.learned else today.reviewed
 
     ScreenScaffold(
@@ -69,7 +67,6 @@ fun TodayStudiedScreen(
         subtitle = "今日新学 ${today.learned.size} 张 · 今日复习 ${today.reviewed.size} 张",
         onBack = nav::back,
     ) {
-        if (spelled.isNotEmpty()) TextMMD(text = "今日默写 ${spelled.size} 个词 · 待巩固 ${spelled.count { it.spellReview?.relearning == true }} 个", fontSize = 15.sp, modifier = Modifier.padding(horizontal = ScreenPadding))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
