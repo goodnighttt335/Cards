@@ -31,7 +31,12 @@ internal object ApkgImport {
     private val HTML_TAG = Regex("""<[^>]+>""")
     private val MULTI_BLANK = Regex("""\n{3,}""")
 
-    fun import(context: Context, uri: Uri, audioPack: OfflineAudioPack): ApkgImportResult {
+    fun import(
+        context: Context,
+        uri: Uri,
+        audioPack: OfflineAudioPack,
+        existingDeckPaths: Set<String> = emptySet(),
+    ): ApkgImportResult {
         val apkgFile = File.createTempFile("import-", ".apkg", context.cacheDir)
         val dbFile = File.createTempFile("anki-", ".sqlite", context.cacheDir)
         try {
@@ -86,7 +91,9 @@ internal object ApkgImport {
                 }
 
                 val incomingFiles = deckCards.mapNotNull { (deckPath, cards) ->
-                    if (cards.isEmpty()) null else IncomingFile("$deckPath.txt", DeckParser.format(cards))
+                    // apkg import is additive: existing decks and their progress stay untouched.
+                    if (cards.isEmpty() || deckPath in existingDeckPaths) null
+                    else IncomingFile("$deckPath.txt", DeckParser.format(cards))
                 }
 
                 val audioClips = if (audioRefs.isEmpty()) {
@@ -115,6 +122,19 @@ internal object ApkgImport {
             dbFile.delete()
         }
     }
+
+    /** Slash-separated deck paths used to keep apkg imports additive. */
+    fun existingDeckPaths(library: app.kompakt.flashcards.core.LibraryData): Set<String> =
+        library.decks.mapTo(mutableSetOf()) { deck ->
+            val names = mutableListOf<String>()
+            var parent = deck.folderId
+            while (parent != null) {
+                val folder = library.folders.firstOrNull { it.id == parent } ?: break
+                names.add(0, folder.name)
+                parent = folder.parentId
+            }
+            (names + deck.name).joinToString("/")
+        }
 
     private fun readMediaMap(zip: ZipFile): Map<String, String> {
         val entry = zip.getEntry("media") ?: return emptyMap()

@@ -91,7 +91,7 @@ data class AppSettings(
     /** Show the "N due" counts in folder/deck lists and on the deck page. */
     val showDueCount: Boolean = true,
     /** Practice chips: empty = All. */
-    val dailyNewLimit: Int = 0,
+    val dailyNewLimit: Int = 20,
     val deckDailyNewLimits: Map<String, Int> = emptyMap(),
     val autoPlayAudio: Boolean = true,
     val spellInputMode: SpellInputMode = SpellInputMode.AUTO,
