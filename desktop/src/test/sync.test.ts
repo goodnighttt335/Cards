@@ -2,6 +2,7 @@ import http from 'node:http'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Fsrs, Rating } from '../shared/fsrs'
 import { defaultSyncMeta, SYNC_FILES, type SyncMeta } from '../shared/syncTypes'
+import { defaultSettings } from '../shared/settings'
 import { emptyLibrary, setReview, studyDay, type LibraryData } from '../shared/types'
 import type { KeyValueFile, Stores } from '../main/store'
 import { runSync } from '../main/sync'
@@ -21,6 +22,7 @@ function makeStores(library: LibraryData, serverUrl: string): Stores {
   return {
     library: new MemoryFile(library),
     meta: new MemoryFile(meta),
+    settings: new MemoryFile(defaultSettings()),
   }
 }
 
