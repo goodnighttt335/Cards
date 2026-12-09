@@ -35,4 +35,6 @@ export const SYNC_FILES = {
   progress: 'progress.json.gz',
   legacyLibrary: 'library.json',
   audio: 'word-audio.zip',
+  audioManifest: 'audio-manifest.json.gz',
+  audioPacksDir: 'audio-packs',
 } as const

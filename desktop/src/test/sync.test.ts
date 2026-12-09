@@ -1,4 +1,7 @@
+import fs from 'node:fs'
 import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Fsrs, Rating } from '../shared/fsrs'
 import { defaultSyncMeta, SYNC_FILES, type SyncMeta } from '../shared/syncTypes'
@@ -6,6 +9,8 @@ import { defaultSettings } from '../shared/settings'
 import { emptyLibrary, setReview, studyDay, type LibraryData } from '../shared/types'
 import type { KeyValueFile, Stores } from '../main/store'
 import { runSync } from '../main/sync'
+import { AudioPack } from '../main/audioPack'
+import { syncAudioPack } from '../main/audioSync'
 
 class MemoryFile<T> implements KeyValueFile<T> {
   constructor(private value: T) {}
@@ -151,5 +156,34 @@ describe('end-to-end WebDAV sync between two devices', () => {
 
     await runSync(phone)
     expect(phone.library.get().cards.map((c) => c.id).sort()).toEqual(['c1', 'c2', 'c3'])
+  })
+
+  it('merges audio clips incrementally via audio-manifest and delta packs', async () => {
+    files.clear()
+    const dirA = fs.mkdtempSync(path.join(os.tmpdir(), 'cards-audio-a-'))
+    const dirB = fs.mkdtempSync(path.join(os.tmpdir(), 'cards-audio-b-'))
+    const packA = new AudioPack(path.join(dirA, 'word-audio.zip'))
+    const packB = new AudioPack(path.join(dirB, 'word-audio.zip'))
+
+    const clip1 = `words/${'1'.repeat(64)}.mp3`
+    const clip2 = `words/${'2'.repeat(64)}.mp3`
+    packA.merge(new Map([[clip1, Buffer.from('audio-1')]]))
+    packB.merge(new Map([[clip2, Buffer.from('audio-2')]]))
+
+    const cfg = { serverUrl: origin, username: 'u', password: 'p', remoteFolder: '' }
+    const res1 = await syncAudioPack(cfg, packA)
+    expect(res1).toContain('新增上传 1 条')
+
+    const res2 = await syncAudioPack(cfg, packB)
+    expect(res2).toContain('新增下载 1 条')
+    expect(res2).toContain('新增上传 1 条')
+    expect(packB.listEntries()).toEqual(new Set([clip1, clip2]))
+
+    const res3 = await syncAudioPack(cfg, packA)
+    expect(res3).toContain('新增下载 1 条')
+    expect(packA.listEntries()).toEqual(new Set([clip1, clip2]))
+
+    const res4 = await syncAudioPack(cfg, packA)
+    expect(res4).toContain('离线音频已一致（共 2 条')
   })
 })

@@ -27,7 +27,8 @@ function folderUrl(config: WebDavConfig): string {
 }
 
 function fileUrl(config: WebDavConfig, fileName: string): string {
-  return `${folderUrl(config)}${encodeURIComponent(fileName)}`
+  const parts = fileName.split('/').map((s) => s.trim()).filter(Boolean)
+  return `${folderUrl(config)}${parts.map(encodeURIComponent).join('/')}`
 }
 
 function auth(config: WebDavConfig): string {
@@ -59,8 +60,8 @@ async function request(
   })
 }
 
-export async function ensureFolder(config: WebDavConfig): Promise<void> {
-  const segments = config.remoteFolder.split('/').map((s) => s.trim()).filter(Boolean)
+export async function ensureFolder(config: WebDavConfig, subPath = ''): Promise<void> {
+  const segments = [...config.remoteFolder.split('/'), ...subPath.split('/')].map((s) => s.trim()).filter(Boolean)
   let current = serverBase(config)
   for (const segment of segments) {
     current = `${current}${encodeURIComponent(segment)}/`
@@ -118,7 +119,9 @@ export async function putBytes(
   contentType = 'application/gzip',
   timeoutMs = 45_000,
 ): Promise<string | null> {
-  await ensureFolder(config)
+  const parts = fileName.split('/').map((s) => s.trim()).filter(Boolean)
+  const subDir = parts.length > 1 ? parts.slice(0, -1).join('/') : ''
+  await ensureFolder(config, subDir)
   const res = await request(config, fileUrl(config, fileName), 'PUT', bytes, contentType, timeoutMs)
   checkAuth(res.status)
   if (!res.ok) throw new Error(`上传 ${fileName} 失败（HTTP ${res.status} ${res.statusText}）`)
