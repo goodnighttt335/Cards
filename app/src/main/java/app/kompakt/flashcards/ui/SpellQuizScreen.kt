@@ -49,13 +49,31 @@ fun SpellQuizScreen(store: LibraryStore, settingsStore: SettingsStore, cardIds: 
 }
 
 @Composable
-fun SessionSummary(section: Section, remaining: Int, onContinue: () -> Unit, onDone: () -> Unit) {
+fun SessionSummary(
+    section: Section,
+    remaining: Int,
+    onContinue: () -> Unit,
+    onDone: () -> Unit,
+    titleOverride: String? = null,
+    extraNote: String? = null,
+    moreLabel: String? = null,
+    onMore: (() -> Unit)? = null,
+    doneLabel: String = "先到这里（返回）",
+) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextMMD(if (remaining > 0) "本节完成" else "本轮完成", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        TextMMD(titleOverride ?: if (remaining > 0) "本节完成" else "本轮完成", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         TextMMD(section.description, fontSize = 18.sp)
+        if (!extraNote.isNullOrBlank()) TextMMD(extraNote, fontSize = 16.sp, color = MutedText)
         if (section.pending > 0) TextMMD("待巩固的词留待后续复习，本次不会无限重考。", fontSize = 16.sp)
-        if (remaining > 0) PrimaryButton("继续下一组", onContinue)
-        SecondaryButton("先到这里（返回）", onDone)
+        if (remaining > 0) {
+            PrimaryButton("继续下一组", onContinue)
+            SecondaryButton(doneLabel, onDone)
+        } else if (moreLabel != null && onMore != null) {
+            PrimaryButton(moreLabel, onMore)
+            SecondaryButton(doneLabel, onDone)
+        } else {
+            PrimaryButton(doneLabel, onDone)
+        }
     }
 }
 

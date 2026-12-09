@@ -277,8 +277,41 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
 
     if (session.paused) {
         ImmersiveMode(false)
+        val now = remember(turn, queue.size) { System.currentTimeMillis() }
+        val day = studyDay(now)
+        val targetTotal = route.deckIds.sumOf(settings::dailyNewLimitFor)
+        val newRemaining = data.remainingNewCards(day, route.deckIds, settings::dailyNewLimitFor)
+        val studiedToday = data.newCardsStudiedOn(day, route.deckIds)
+        val goalReached = !route.practice && targetTotal > 0 && newRemaining == 0
+        val nextBatch = if (queue.isEmpty() && !route.practice) buildQueue(data, route, settings).size else 0
         ScreenScaffold(title = route.title, onBack = ::leave) {
-            SessionSummary(session.section, queue.size, { session = session.continueSection() }, ::leave)
+            SessionSummary(
+                section = session.section,
+                remaining = queue.size,
+                onContinue = { session = session.continueSection() },
+                onDone = ::leave,
+                titleOverride = if (queue.isEmpty() && goalReached) "今日目标已达成 ✓" else null,
+                extraNote = when {
+                    queue.isNotEmpty() -> null
+                    goalReached && nextBatch > 0 -> "今日新学已达标（$studiedToday/$targetTotal 张），是否继续加学下一批？"
+                    goalReached -> "今日新学已达标（$studiedToday/$targetTotal 张）。"
+                    else -> null
+                },
+                moreLabel = if (queue.isEmpty() && nextBatch > 0) {
+                    if (goalReached) "继续加学下一批 · $nextBatch" else "继续学习 · $nextBatch"
+                } else null,
+                onMore = if (queue.isEmpty() && nextBatch > 0) {
+                    {
+                        queue = buildQueue(store.data.value, route, settingsStore.settings.value)
+                        studied = 0
+                        history = emptyList()
+                        session = LearningSession(queue)
+                        revealed = false
+                        turn++
+                    }
+                } else null,
+                doneLabel = if (queue.isEmpty()) "返回" else "先到这里（返回）",
+            )
         }
         return
     }

@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ScreenProps } from '../model'
 import { BackButton, Empty, RichText } from '../components'
 import { Fsrs, Rating } from '../../shared/fsrs'
-import { ALL_FILTERS, buildStudyTasks, practiceCards, sessionNewLimit, type PracticeFilter } from '../../shared/libraryOps'
+import { ALL_FILTERS, buildStudyTasks, practiceCards, remainingNewCards, sessionNewLimit, type PracticeFilter } from '../../shared/libraryOps'
 import { dailyNewLimitFor } from '../../shared/settings'
-import { studyDay, type Card } from '../../shared/types'
+import { newCardsStudiedOn, studyDay, type Card } from '../../shared/types'
 import { continueSection, recognitionRated, spellingCorrected, spellingFailed, spellingPassed, startSession, type LearningSession, type Transition } from '../../shared/session'
 import { insertUnlockedTask } from '../../shared/learning'
 import { spellPrompt } from '../../shared/spelling'
@@ -120,7 +120,32 @@ export function StudyScreen({ ctx, route }: ScreenProps) {
     {filtersOpen && <div className="filter-bar">{(['due', 'new', 'starred'] as const).map((key) => <label key={key}>
       <input type="checkbox" checked={activeFilters[key]} onChange={(e) => setActiveFilters((f) => ({ ...f, [key]: e.target.checked }))} />
       {key === 'due' ? '到期' : key === 'new' ? '新卡' : '收藏'}</label>)}<button onClick={applyFilters}>应用</button></div>}
-    {session.paused ? <SectionSummary section={session.section} remaining={session.queue.length} onContinue={() => advance(continueSection(session))} onDone={() => void leave()} /> : !card ?
+    {session.paused ? (() => {
+      const now = Date.now(), day = studyDay(now)
+      const targetTotal = deckIds.reduce((sum, id) => sum + dailyNewLimitFor(ctx.settings, id), 0)
+      const newRemaining = remainingNewCards(ctx.library, targetTotal, day, ids)
+      const studiedToday = newCardsStudiedOn(ctx.library, day, ids)
+      const goalReached = !practice && targetTotal > 0 && newRemaining === 0
+      const nextBatch = session.queue.length === 0 && !practice ? buildQueue().length : 0
+      return (
+        <SectionSummary
+          section={session.section}
+          remaining={session.queue.length}
+          onContinue={() => advance(continueSection(session))}
+          onDone={() => void leave()}
+          titleOverride={session.queue.length === 0 && goalReached ? '今日目标已达成 ✓' : undefined}
+          extraNote={session.queue.length === 0 && goalReached
+            ? nextBatch > 0
+              ? `今日新学已达标（${studiedToday}/${targetTotal} 张），是否继续加学下一批？`
+              : `今日新学已达标（${studiedToday}/${targetTotal} 张）。`
+            : undefined}
+          moreLabel={session.queue.length === 0 && nextBatch > 0
+            ? goalReached ? `继续加学下一批 · ${nextBatch}` : `继续学习 · ${nextBatch}`
+            : undefined}
+          onMore={session.queue.length === 0 && nextBatch > 0 ? restart : undefined}
+        />
+      )
+    })() : !card ?
       <Empty>当前没有待学任务。</Empty> : task.kind === 'spelling' ?
       <SpellExercise key={turn} card={card} settings={ctx.settings}
         onWrong={() => { const next = spellingFailed(latest.current); latest.current = next; setSession(next) }}
