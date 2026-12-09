@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ScreenProps } from '../model'
 import { BackButton, Confirm, Empty, Field, Modal, RichText } from '../components'
-import { buildStudyTasks, sessionNewLimit, studyQueueWithFilters } from '../../shared/libraryOps'
+import { buildStudyTasks, deckOf, deckPath, nextDue, remainingNewCards, sessionNewLimit, studyQueueWithFilters } from '../../shared/libraryOps'
+import { Fsrs } from '../../shared/fsrs'
 import { dailyNewLimitFor, type AppSettings } from '../../shared/settings'
-import { deckOf, deckPath } from '../../shared/libraryOps'
 import { spellPrompt } from '../../shared/spelling'
-import { studyDay } from '../../shared/types'
+import { isNew, newCardsStudiedOn, studyDay } from '../../shared/types'
 import { VirtualCardList } from '../VirtualCardList'
 import { SpeakButton } from '../SpeakButton'
 
@@ -43,7 +43,42 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
   const byId = new Map(cards.map((c) => [c.id, c]))
   const ids = new Set([deckId])
   const filters = ctx.settings.practiceFilters
-  const limit = sessionNewLimit(lib, dailyNewLimitFor(ctx.settings, deckId), studyDay(now), ids)
+  const day = studyDay(now)
+  const deckLimit = dailyNewLimitFor(ctx.settings, deckId)
+  const limit = sessionNewLimit(lib, deckLimit, day, ids)
+  const newRemaining = remainingNewCards(lib, deckLimit, day, ids)
+  const studiedToday = newCardsStudiedOn(lib, day, ids)
+  const studyFilters = { due: false, new: false, starred: false }
+  const tasks = buildStudyTasks(lib, ids, now, limit, studyFilters)
+  const n = tasks.length
+  const spellTasks = tasks.filter((t) => t.kind === 'spelling').length
+  const recCards = tasks.filter((t) => t.kind === 'recognition').map((t) => byId.get(t.cardId)).filter((c): c is NonNullable<typeof c> => Boolean(c))
+  const dueRecCount = recCards.filter((c) => !isNew(c.review)).length
+  const newRecCount = recCards.filter((c) => isNew(c.review)).length
+  const goalReached = deckLimit > 0 && newRemaining === 0
+  const todayDone = goalReached && dueRecCount === 0 && spellTasks === 0
+  const next = cards.length > 0 ? nextDue(lib, ids) : null
+  const breakdown = [
+    newRecCount > 0 ? `新卡 ${newRecCount}` : '',
+    dueRecCount > 0 ? `复习 ${dueRecCount}` : '',
+    spellTasks > 0 ? `拼写 ${spellTasks}` : '',
+  ].filter(Boolean).join(' · ')
+  const studyLabel = todayDone && n > 0
+    ? `今日已完成 ✓ · 加学 ${n}`
+    : todayDone && n === 0
+      ? '今日任务已全部完成 ✓'
+      : n > 0
+        ? `开始学习 · ${n}`
+        : '暂无待学卡片'
+  const taskSummary = todayDone
+    ? [`今日新学 ${studiedToday}/${deckLimit} · 到期已清`, next != null ? `${Fsrs.formatInterval(next - now)}后复习` : ''].filter(Boolean).join(' · ')
+    : n > 0 && goalReached
+      ? [`今日新学已达标（${studiedToday}/${deckLimit}）`, breakdown ? `剩余 ${breakdown}` : ''].filter(Boolean).join(' · ')
+      : n > 0 && breakdown
+        ? `含 ${breakdown}`
+        : next != null
+          ? `${Fsrs.formatInterval(next - now)}后复习`
+          : ''
   const preview = studyQueueWithFilters(lib, ids, now, limit, filters, false)
 
   function openStudy() {
@@ -67,10 +102,10 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
         <div>
           <BackButton onClick={() => ctx.back()} />
           <h1>{deck.name}</h1>
-          <p className="muted">{deckPath(lib, deck)} · {cards.length} 张卡片</p>
+          <p className="muted">{deckPath(lib, deck)} · {cards.length} 张卡片{taskSummary ? ` · ${taskSummary}` : ''}</p>
         </div>
         <div className="page-actions">
-          {ctx.settings.menuStudy && <button onClick={openStudy}>学习 · {buildStudyTasks(lib, ids, now, limit, { due: false, new: false, starred: false }).length}</button>}
+          {ctx.settings.menuStudy && <button className={todayDone ? '' : 'active'} onClick={openStudy} disabled={n === 0}>{studyLabel}</button>}
           {ctx.settings.menuPractice && <button onClick={openPractice}>练习</button>}
           <button onClick={() => ctx.go({ kind: 'allCards', deckId })}>全部卡片</button>
           <button onClick={() => ctx.go({ kind: 'today', deckIds: [deckId], title: `${deck.name} · 今日已学` })}>今日已学</button>

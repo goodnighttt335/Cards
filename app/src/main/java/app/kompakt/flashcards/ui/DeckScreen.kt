@@ -42,6 +42,7 @@ import app.kompakt.flashcards.core.counts
 import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.remainingNewCards
 import app.kompakt.flashcards.core.sessionNewLimit
+import app.kompakt.flashcards.core.StudyKind
 import app.kompakt.flashcards.core.studyDay
 import app.kompakt.flashcards.core.studyTasks
 import app.kompakt.flashcards.core.spellPrompt
@@ -158,33 +159,49 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
 
                     if (settings.menuStudy) {
                         // Study follows the All / Due / New / Starred choice too.
-                        val eligible = data.counts(setOf(deckId), settings.practiceFilters, now)
-                        val n = data.studyTasks(setOf(deckId), now, sessionNewLimit, filters = settings.practiceFilters).size
+                        val tasks = data.studyTasks(setOf(deckId), now, sessionNewLimit, filters = settings.practiceFilters)
+                        val n = tasks.size
+                        val spellTasks = tasks.count { it.kind == StudyKind.SPELLING }
+                        val recCards = tasks.filter { it.kind == StudyKind.RECOGNITION }.mapNotNull { t -> cards.firstOrNull { it.id == t.cardId } }
+                        val dueRecCount = recCards.count { !it.review.isNew }
+                        val newRecCount = recCards.count { it.review.isNew }
+                        val studiedToday = data.newCardsStudiedOn(day, setOf(deckId))
                         val goalReached = deckLimit > 0 && newRemaining == 0
+                        val todayDone = goalReached && dueRecCount == 0 && spellTasks == 0
+                        val next = if (c.total > 0) data.nextDue(setOf(deckId)) else null
                         PrimaryButton(
                             text = when {
-                                n > 0 && goalReached && eligible.due == 0 -> "继续学习 · $n"
-                                n > 0 -> "学习 · $n"
-                                else -> "目前没有要学习的卡片"
+                                todayDone && n > 0 -> "今日已完成 ✓ · 加学 $n"
+                                todayDone && n == 0 -> "今日任务已全部完成 ✓"
+                                n > 0 -> "开始学习 · $n"
+                                else -> "暂无待学卡片"
                             },
                             enabled = n > 0,
                             icon = if (n > 0) R.drawable.ic_play_filled else null,
                             onClick = { nav.go(Route.Study(setOf(deckId), deck.name, practice = false, filters = settings.practiceFilters)) },
                         )
-                        if (goalReached) {
-                            Spacer(Modifier.height(6.dp))
-                            TextMMD(
-                                text = "今日新卡目标已达成（${data.newCardsStudiedOn(day, setOf(deckId))}/$deckLimit 张）",
-                                fontSize = 14.sp,
-                                color = MutedText,
-                                textAlign = TextAlign.Center,
-                            )
+                        val breakdown = buildList {
+                            if (newRecCount > 0) add("新卡 $newRecCount")
+                            if (dueRecCount > 0) add("复习 $dueRecCount")
+                            if (spellTasks > 0) add("拼写 $spellTasks")
+                        }.joinToString(" · ")
+                        val statusLine = when {
+                            todayDone -> buildList {
+                                add("今日新学 $studiedToday/$deckLimit · 到期已清")
+                                if (next != null) add("${Fsrs.formatInterval(next - now)}后复习")
+                            }.joinToString(" · ")
+                            n > 0 && goalReached -> buildList {
+                                add("今日新学已达标（$studiedToday/$deckLimit）")
+                                if (breakdown.isNotEmpty()) add("剩余 $breakdown")
+                            }.joinToString(" · ")
+                            n > 0 && breakdown.isNotEmpty() -> "含 $breakdown"
+                            next != null -> "${Fsrs.formatInterval(next - now)}后复习"
+                            else -> null
                         }
-                        val next = if (n == 0 && c.total > 0) data.nextDue(setOf(deckId)) else null
-                        if (next != null) {
+                        if (statusLine != null) {
                             Spacer(Modifier.height(6.dp))
                             TextMMD(
-                                text = "${Fsrs.formatInterval(next - now)}后复习",
+                                text = statusLine,
                                 fontSize = 14.sp,
                                 color = MutedText,
                                 textAlign = TextAlign.Center,
