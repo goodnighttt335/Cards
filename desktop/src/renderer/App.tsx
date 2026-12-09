@@ -51,8 +51,8 @@ export default function App() {
   }, [settings.displayScale, settings.darkMode])
 
   useEffect(() => {
-    if (!info) return
-    const id = window.setTimeout(() => setInfo(''), 10000)
+    if (!info || /失败|错误/.test(info)) return
+    const id = window.setTimeout(() => setInfo(''), 4500)
     return () => window.clearTimeout(id)
   }, [info])
 
@@ -138,7 +138,12 @@ export default function App() {
         </nav>
       </header>
 
-      {info && <div className="notice" onClick={() => setInfo('')}>{info}</div>}
+      {info && (
+        <div className={`notice${/失败|错误/.test(info) ? ' error-toast' : ''}`} role="status">
+          <span>{info}</span>
+          <button type="button" className="notice-close" aria-label="关闭提示" onClick={() => setInfo('')}>×</button>
+        </div>
+      )}
 
       <main>
         <ScreenFor ctx={ctx} tab={tab} route={route} />

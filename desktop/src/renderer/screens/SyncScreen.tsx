@@ -123,6 +123,7 @@ export function SyncScreen({ ctx }: ScreenProps) {
         </div>
       </div>
 
+      <div className="sync-grid">
       <Section title="WebDAV 设置">
         <Field label="服务器地址">
           <input value={config.serverUrl} onChange={(e) => setConfig({ ...config, serverUrl: e.target.value })} />
@@ -178,6 +179,7 @@ export function SyncScreen({ ctx }: ScreenProps) {
         </div>
         <p className="hint">建议文件名：{safeFileName('Cards', 'zip')}</p>
       </Section>
+      </div>
     </div>
   )
 }

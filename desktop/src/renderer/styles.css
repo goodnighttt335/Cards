@@ -78,6 +78,9 @@ select { min-width: 180px; }
 .app { min-height: 100vh; display: flex; flex-direction: column; }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -96,15 +99,30 @@ select { min-width: 180px; }
 .topbar nav button:hover:not(:disabled) { background: var(--surface); color: var(--fg); border-color: transparent; }
 
 .notice {
-  margin: 14px 26px 0;
-  padding: 10px 14px;
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  max-width: 440px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: 8px;
-  background: var(--accent-soft);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, .14);
   font-size: 13px;
-  cursor: pointer;
+  line-height: 1.5;
 }
+.notice.error-toast { border-left-color: var(--danger); background: var(--danger-soft); }
+.notice-close { border: none; background: none; padding: 0 2px; color: var(--muted); font-size: 15px; line-height: 1; }
+.notice-close:hover:not(:disabled) { background: none; color: var(--fg); border-color: transparent; }
+
+.sync-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; align-items: start; margin-top: 16px; }
+.sync-grid .section { margin: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); }
 
 main { flex: 1; width: 100%; padding: 24px 26px 60px; }
 .page { max-width: 980px; margin: 0 auto; }
