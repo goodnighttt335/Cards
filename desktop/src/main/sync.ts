@@ -53,6 +53,7 @@ export async function runSync(stores: Stores): Promise<string> {
   let bytesTransferred = 0
   let finalCatalog: CatalogSnapshot
   let catalogUpdatedFromRemote = false
+  let catalogNeedsUpload = false
   let skipCatalog = false
   let newVersion: string | null = meta.catalogEtag
 
@@ -84,10 +85,12 @@ export async function runSync(stores: Stores): Promise<string> {
         : { folders: [], decks: [], cards: [] }
       if (got) bytesTransferred += got.bytes.length
       finalCatalog = mergeCatalog(localCatalog, remoteCatalog)
-      catalogUpdatedFromRemote = encodeCatalog(finalCatalog) !== encodeCatalog(localCatalog)
+      const encodedFinal = encodeCatalog(finalCatalog)
+      catalogUpdatedFromRemote = encodedFinal !== encodeCatalog(localCatalog)
+      catalogNeedsUpload = !got || encodedFinal !== encodeCatalog(remoteCatalog)
       newVersion = remoteVersionValue ?? got?.etag ?? newVersion
-      if (catalogUpdatedFromRemote) {
-        const out = zip(encodeCatalog(finalCatalog))
+      if (catalogNeedsUpload) {
+        const out = zip(encodedFinal)
         bytesTransferred += out.length
         const putEtag = await putBytes(cfg, SYNC_FILES.catalog, out)
         const fresh = await headMeta(cfg, SYNC_FILES.catalog)
@@ -113,7 +116,7 @@ export async function runSync(stores: Stores): Promise<string> {
     stores.library.set(mergeLibraries(local, merged))
   }
 
-  const tag = skipCatalog ? '仅进度' : catalogUpdatedFromRemote ? '含词库更新' : '含词库'
+  const tag = skipCatalog ? '仅进度' : (catalogUpdatedFromRemote || catalogNeedsUpload) ? '含词库更新' : '含词库'
   const summary = `同步完成：${merged.cards.length} 张卡片（${tag} · 传输 ${formatSize(bytesTransferred)}）`
   stores.meta.update((m) => ({ ...m, lastSyncAt: Date.now(), lastSummary: summary }))
   return summary

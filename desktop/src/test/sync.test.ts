@@ -132,4 +132,24 @@ describe('end-to-end WebDAV sync between two devices', () => {
     expect(catalogBodyDownloads).toBe(downloadsBefore)
     expect(phone.meta.get().lastSummary).toContain('仅进度')
   })
+
+  it('uploads locally added decks and cards when remote catalog already exists', async () => {
+    files.clear()
+    const phone = makeStores(libraryWithCards(), origin)
+    await runSync(phone)
+
+    const pc = makeStores(emptyLibrary(), origin)
+    await runSync(pc)
+
+    const current = pc.library.get()
+    pc.library.set({
+      ...current,
+      decks: [...current.decks, { id: 'd2', folderId: null, name: '新牌组', position: 1 }],
+      cards: [...current.cards, { id: 'c3', deckId: 'd2', front: 'cherry', back: '樱桃', review: { ...current.cards[0].review, reps: 0, lapses: 0, lastReview: 0, due: 0, stability: 0, difficulty: 0, relearning: false, firstStudyDay: 0 }, starred: false }],
+    })
+    await runSync(pc)
+
+    await runSync(phone)
+    expect(phone.library.get().cards.map((c) => c.id).sort()).toEqual(['c1', 'c2', 'c3'])
+  })
 })

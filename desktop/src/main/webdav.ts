@@ -12,7 +12,8 @@ export interface RemoteMeta {
 }
 
 export function remoteVersion(meta: RemoteMeta): string | null {
-  return meta.etag ?? meta.lastModified
+  if (meta.etag) return meta.etag
+  return meta.lastModified ? `${meta.lastModified}:${meta.size}` : null
 }
 
 function serverBase(config: WebDavConfig): string {
@@ -45,6 +46,7 @@ async function request(
   method: string,
   body?: Uint8Array,
   contentType?: string,
+  timeoutMs = 45_000,
 ): Promise<Response> {
   const headers: Record<string, string> = { Authorization: auth(config) }
   if (contentType) headers['Content-Type'] = contentType
@@ -53,7 +55,7 @@ async function request(
     headers,
     body: body ? (new Uint8Array(body)).buffer as ArrayBuffer : undefined,
     redirect: 'manual',
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(timeoutMs),
   })
 }
 
@@ -97,8 +99,9 @@ export async function headMeta(config: WebDavConfig, fileName: string): Promise<
 export async function getBytes(
   config: WebDavConfig,
   fileName: string,
+  timeoutMs = 45_000,
 ): Promise<{ bytes: Buffer; etag: string | null } | null> {
-  const res = await request(config, fileUrl(config, fileName), 'GET')
+  const res = await request(config, fileUrl(config, fileName), 'GET', undefined, undefined, timeoutMs)
   checkAuth(res.status)
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`下载 ${fileName} 失败（HTTP ${res.status} ${res.statusText}）`)
@@ -113,9 +116,10 @@ export async function putBytes(
   fileName: string,
   bytes: Buffer,
   contentType = 'application/gzip',
+  timeoutMs = 45_000,
 ): Promise<string | null> {
   await ensureFolder(config)
-  const res = await request(config, fileUrl(config, fileName), 'PUT', bytes, contentType)
+  const res = await request(config, fileUrl(config, fileName), 'PUT', bytes, contentType, timeoutMs)
   checkAuth(res.status)
   if (!res.ok) throw new Error(`上传 ${fileName} 失败（HTTP ${res.status} ${res.statusText}）`)
   return res.headers.get('etag')?.trim() || null
