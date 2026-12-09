@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('cards', {
   saveSyncConfig: (config: unknown) => ipcRenderer.invoke('sync:config:save', config),
   testSync: () => ipcRenderer.invoke('sync:test'),
   runSync: () => ipcRenderer.invoke('sync:run'),
+  syncAudio: () => ipcRenderer.invoke('sync:audio'),
   getAudioStatus: () => ipcRenderer.invoke('audio:status'),
   readAudio: (name: string) => ipcRenderer.invoke('audio:read', name),
   importAudio: () => ipcRenderer.invoke('audio:import'),

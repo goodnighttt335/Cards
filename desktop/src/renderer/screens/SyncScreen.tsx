@@ -23,12 +23,25 @@ export function SyncScreen({ ctx }: ScreenProps) {
     try { setAudioStatus(await getAudioStatus()) } catch { setAudioStatus(null) }
   }
 
-  async function runAllSync() {
+  async function runLibrarySync() {
     ctx.setBusy(true)
     try {
       ctx.setInfo(await window.cards.runSync())
-      await refreshAudio()
       ctx.refreshMeta()
+    } catch (e) {
+      ctx.setInfo(String(e))
+    } finally {
+      ctx.setBusy(false)
+    }
+  }
+
+  async function runAudioSync() {
+    ctx.setBusy(true)
+    try {
+      ctx.setInfo(await window.cards.syncAudio())
+      await refreshAudio()
+    } catch (e) {
+      ctx.setInfo(String(e))
     } finally {
       ctx.setBusy(false)
     }
@@ -106,7 +119,7 @@ export function SyncScreen({ ctx }: ScreenProps) {
           <p className="muted">与手机版使用同一套 WebDAV 协议：catalog.json.gz + progress.json.gz</p>
         </div>
         <div className="page-actions">
-          <button onClick={() => void runAllSync()} disabled={ctx.busy}>{ctx.busy ? '同步中…' : '立即同步'}</button>
+          <button onClick={() => void runLibrarySync()} disabled={ctx.busy}>{ctx.busy ? '同步中…' : '立即同步'}</button>
         </div>
       </div>
 
@@ -152,6 +165,7 @@ export function SyncScreen({ ctx }: ScreenProps) {
           {audioStatus ? ` 当前${audioStatus.exists ? `有 ${audioStatus.clips} 条录音（${(audioStatus.size / 1024 / 1024).toFixed(1)} MB）` : '没有音频包'}。` : ''}
         </p>
         <div className="row">
+          <button onClick={() => void runAudioSync()} disabled={ctx.busy}>同步离线音频包</button>
           <button onClick={() => void importAudio()} disabled={ctx.busy}>导入音频包…</button>
           <button onClick={() => void exportAudio()} disabled={ctx.busy || !audioStatus?.exists}>导出音频包…</button>
         </div>

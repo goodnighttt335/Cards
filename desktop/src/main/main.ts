@@ -65,11 +65,8 @@ function registerIpc(): void {
     await testConnection(stores.meta.get().config)
     return '连接成功，远端目录已就绪。'
   })
-  ipcMain.handle('sync:run', async () => {
-    const summary = await runSync(stores)
-    const audioSummary = await syncAudioPack(stores.meta.get().config, audioPack)
-    return `${summary}；${audioSummary}`
-  })
+  ipcMain.handle('sync:run', () => runSync(stores))
+  ipcMain.handle('sync:audio', () => syncAudioPack(stores.meta.get().config, audioPack))
 
   ipcMain.handle('audio:status', () => audioPack.status())
   ipcMain.handle('audio:read', (_event, name: string) => audioPack.read(name))

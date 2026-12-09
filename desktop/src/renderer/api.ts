@@ -35,6 +35,7 @@ declare global {
       saveSyncConfig: (config: WebDavConfig) => Promise<SyncMeta>
       testSync: () => Promise<string>
       runSync: () => Promise<string>
+      syncAudio: () => Promise<string>
       getAudioStatus: () => Promise<AudioStatus>
       readAudio: (name: string) => Promise<{ dataUrl: string } | null>
       importAudio: () => Promise<{ cancelled: boolean; clips: number }>
