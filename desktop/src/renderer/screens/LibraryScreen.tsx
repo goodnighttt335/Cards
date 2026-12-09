@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ScreenProps } from '../model'
-import { Confirm, Empty, Field, Modal, Section } from '../components'
+import { Confirm, Empty, Field, Modal, Section, useStudyTime } from '../components'
 import {
   addDeck,
   addFolder,
@@ -29,7 +29,7 @@ import { Fsrs } from '../../shared/fsrs'
 export function LibraryScreen({ ctx, route }: ScreenProps) {
   const folderId = route?.kind === 'folder' ? route.id : null
   const lib = ctx.library
-  const now = Date.now()
+  const now = useStudyTime()
   const manual = isManualFolder(ctx.settings, folderId)
   const folders = orderedFolders(lib, folderId, manual)
   const decks = orderedDecks(lib, folderId, manual)

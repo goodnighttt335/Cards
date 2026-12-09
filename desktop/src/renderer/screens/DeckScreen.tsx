@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ScreenProps } from '../model'
-import { BackButton, Confirm, Empty, Field, Modal, RichText } from '../components'
+import { BackButton, Confirm, Empty, Field, Modal, RichText, useStudyTime } from '../components'
 import { buildStudyTasks, deckOf, deckPath, nextDue, remainingNewCards, sessionNewLimit, studyQueueWithFilters } from '../../shared/libraryOps'
 import { Fsrs } from '../../shared/fsrs'
 import { dailyNewLimitFor, type AppSettings } from '../../shared/settings'
@@ -14,7 +14,7 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
   const deckId = route.id
   const deck = deckOf(ctx.library, deckId)
   const lib = ctx.library
-  const now = Date.now()
+  const now = useStudyTime()
   const [editing, setEditing] = useState(false)
   const [newLimit, setNewLimit] = useState(String(dailyNewLimitFor(ctx.settings, deckId) || ''))
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)

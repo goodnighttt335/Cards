@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { parseRichText } from '../shared/richText'
 import type { Card } from '../shared/types'
 import { SpeakButton } from './SpeakButton'
@@ -121,6 +121,24 @@ export function Section({ title, children }: { title: string; children: ReactNod
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>
+}
+
+/** 整分钟对齐的当前时间戳，让到期复习计数和按钮状态自动刷新。 */
+export function useStudyTime(): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    let timer = 0
+    const schedule = () => {
+      const delay = Math.max(1000, 60_000 - (Date.now() % 60_000))
+      timer = window.setTimeout(() => {
+        setNow(Date.now())
+        schedule()
+      }, delay)
+    }
+    schedule()
+    return () => window.clearTimeout(timer)
+  }, [])
+  return now
 }
 
 export function CardDetailModal({
