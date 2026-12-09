@@ -10,7 +10,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -18,6 +20,7 @@ import app.kompakt.flashcards.R
 import app.kompakt.flashcards.core.LibraryData
 import app.kompakt.flashcards.core.deck
 import app.kompakt.flashcards.core.deckPath
+import app.kompakt.flashcards.core.japaneseReading
 import app.kompakt.flashcards.core.starredCards
 import app.kompakt.flashcards.core.toggleStar
 import app.kompakt.flashcards.data.LibraryStore
@@ -30,6 +33,9 @@ fun StarredScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Naviga
     val data by store.data.collectAsState()
     val settings by settingsStore.settings.collectAsState()
     val starred = remember(data) { data.starredCards() }
+    var detailCardId by remember { mutableStateOf<String?>(null) }
+    val playback = rememberCardPlayback()
+    val hasPack = remember(playback) { playback.hasPack() }
 
     fun practice() {
         nav.go(
@@ -61,14 +67,35 @@ fun StarredScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Naviga
                     itemsIndexed(starred, key = { _, card -> card.id }) { index, card ->
                         CardRow(
                             card = card,
-                            onClick = { nav.go(Route.EditCard(card.deckId, card.id)) },
+                            onClick = { detailCardId = card.id },
                             onToggleStar = { store.update { it.toggleStar(card.id) } },
+                            onSpeak = if (hasPack || card.japaneseReading() != null) {
+                                { playback.play(card, card.japaneseReading()) }
+                            } else null,
                         )
                         if (index < starred.lastIndex) ListDivider()
                     }
                 }
             }
         }
+    }
+
+    val detailCard = detailCardId?.let { id -> data.cards.firstOrNull { it.id == id } }
+    if (detailCard != null) {
+        CardDetailDialog(
+            card = detailCard,
+            canSpeak = hasPack || detailCard.japaneseReading() != null,
+            onSpeak = { playback.play(detailCard, detailCard.japaneseReading()) },
+            onToggleStar = { store.update { it.toggleStar(detailCard.id) } },
+            onEdit = {
+                detailCardId = null
+                nav.go(Route.EditCard(detailCard.deckId, detailCard.id))
+            },
+            onDismiss = {
+                playback.stop()
+                detailCardId = null
+            },
+        )
     }
 }
 

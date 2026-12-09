@@ -168,7 +168,7 @@ private fun TabChoiceButton(
 }
 
 @Composable
-private fun CardDetailDialog(
+fun CardDetailDialog(
     card: Card,
     canSpeak: Boolean,
     onSpeak: () -> Unit,
