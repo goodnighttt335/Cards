@@ -38,7 +38,7 @@ data class RemoteMeta(val size: Long, val etag: String?, val lastModified: Strin
 internal object WebDavClient {
 
     private const val CONNECT_TIMEOUT_MS = 15_000
-    private const val READ_TIMEOUT_MS = 45_000
+    private const val READ_TIMEOUT_MS = 120_000
 
     fun testConnection(config: WebDavConfig) {
         ensureFolder(config)
@@ -232,6 +232,7 @@ internal object WebDavClient {
             instanceFollowRedirects = true
             requestMethod = method
             setRequestProperty("Authorization", authHeader(config))
+            setRequestProperty("Accept-Encoding", "identity")
             if (contentType != null) setRequestProperty("Content-Type", contentType)
         }
         return conn
