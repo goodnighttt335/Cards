@@ -1,6 +1,7 @@
 import type { ScreenProps } from '../model'
 import { Empty, RichText, Section } from '../components'
 import { starredCards } from '../../shared/libraryOps'
+import { SpeakButton } from '../SpeakButton'
 
 export function StarredScreen({ ctx }: ScreenProps) {
   const lib = ctx.library
@@ -39,6 +40,7 @@ export function StarredScreen({ ctx }: ScreenProps) {
                     <span className="muted">{deck?.name ?? c.deckId}</span>
                   </button>
                   <div className="item-tools">
+                    <SpeakButton card={c} />
                     <button className="icon-btn" title="取消星标" onClick={() => ctx.toggleStar(c.id)}>★</button>
                   </div>
                 </li>

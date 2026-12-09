@@ -14,6 +14,7 @@ import { plainText } from '../shared/richText'
 import { buildSpellTiles, isSpellCorrect, spellPrompt } from '../shared/spelling'
 import { defaultSettings, visibleTabs } from '../shared/settings'
 import { emptyLibrary, NEW_REVIEW, studyDay, type Card, type LibraryData } from '../shared/types'
+import { japaneseReading, offlineAudioEntry, speechLanguage, speechText } from '../shared/audio'
 
 const NOW = 1_800_000_000_000
 
@@ -128,6 +129,23 @@ describe('spelling', () => {
     const tiles = buildSpellTiles('猫', ['犬'], 4)
     expect(tiles).toContain('猫')
     expect(tiles.length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe('audio', () => {
+  it('extracts Japanese readings and chooses matching speech language', () => {
+    const card: Card = { id: 'a', deckId: 'd', front: '猫', back: '**ねこ** / cat', review: { ...NEW_REVIEW }, starred: false }
+    expect(japaneseReading(card)).toBe('ねこ / cat')
+    expect(speechText(card)).toBe('ねこ / cat')
+    expect(speechLanguage(card)).toBe('ja-JP')
+    expect(speechLanguage({ ...card, front: 'cat', back: '猫' })).toBe('en-US')
+  })
+
+  it('uses the Android SHA-256 audio entry format', async () => {
+    const card: Card = { id: 'a', deckId: 'd', front: '猫', back: 'ねこ / cat', review: { ...NEW_REVIEW }, starred: false }
+    expect(await offlineAudioEntry(card)).toMatch(/^words\/[0-9a-f]{64}\.mp3$/)
+    expect(await offlineAudioEntry({ front: ' 猫 ', back: ' ねこ / cat ' })).toBe(await offlineAudioEntry(card))
+    expect(await offlineAudioEntry({ ...card, back: '别义' })).not.toBe(await offlineAudioEntry(card))
   })
 })
 

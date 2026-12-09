@@ -9,6 +9,9 @@ import type { AppSettings } from '../shared/settings'
 import { createStores, type Stores } from './store'
 import { runSync } from './sync'
 import { testConnection } from './webdav'
+import { AudioPack } from './audioPack'
+import { syncAudioPack } from './audioSync'
+import { importApkg } from './apkgImport'
 import {
   deckText,
   importFiles,
@@ -19,6 +22,7 @@ import {
 } from '../shared/importer'
 
 let stores: Stores
+let audioPack: AudioPack
 
 const SUPPORTED = ['txt', 'md', 'markdown', 'text', 'csv', 'tsv']
 
@@ -61,7 +65,36 @@ function registerIpc(): void {
     await testConnection(stores.meta.get().config)
     return '连接成功，远端目录已就绪。'
   })
-  ipcMain.handle('sync:run', () => runSync(stores))
+  ipcMain.handle('sync:run', async () => {
+    const summary = await runSync(stores)
+    const audioSummary = await syncAudioPack(stores.meta.get().config, audioPack)
+    return `${summary}；${audioSummary}`
+  })
+
+  ipcMain.handle('audio:status', () => audioPack.status())
+  ipcMain.handle('audio:read', (_event, name: string) => audioPack.read(name))
+  ipcMain.handle('audio:import', async () => {
+    const result = await dialog.showOpenDialog({
+      title: '导入 Cards 离线音频包',
+      properties: ['openFile'],
+      filters: [{ name: 'Cards 音频包', extensions: ['zip'] }],
+    })
+    if (result.canceled || !result.filePaths[0]) return { cancelled: true as const, clips: 0 }
+    const clips = audioPack.import(result.filePaths[0])
+    return { cancelled: false as const, clips }
+  })
+  ipcMain.handle('audio:export', async () => {
+    const status = audioPack.status()
+    if (!status.exists) throw new Error('本地没有音频包，请先导入或同步。')
+    const result = await dialog.showSaveDialog({
+      title: '导出离线音频包',
+      defaultPath: 'word-audio.zip',
+      filters: [{ name: 'Cards 音频包', extensions: ['zip'] }],
+    })
+    if (result.canceled || !result.filePath) return { cancelled: true }
+    audioPack.writeFile(result.filePath)
+    return { cancelled: false, path: result.filePath }
+  })
 
   ipcMain.handle('files:import', async (): Promise<{ library: LibraryData; report: ImportReport | null; cancelled: boolean }> => {
     const result = await dialog.showOpenDialog({
@@ -82,6 +115,24 @@ function registerIpc(): void {
     const [next, report] = importFiles(stores.library.get(), files)
     stores.library.set(next)
     return { library: next, report, cancelled: false }
+  })
+
+  ipcMain.handle('files:importApkg', async (): Promise<{ library: LibraryData; report: ImportReport | null; cancelled: boolean; audioClips: number; skippedDecks: number; error?: string }> => {
+    const result = await dialog.showOpenDialog({
+      title: '导入 Anki apkg（保留已有牌组与进度）',
+      properties: ['openFile'],
+      filters: [{ name: 'Anki 牌组包', extensions: ['apkg'] }],
+    })
+    if (result.canceled || !result.filePaths[0]) {
+      return { library: stores.library.get(), report: null, cancelled: true, audioClips: 0, skippedDecks: 0 }
+    }
+    try {
+      const imported = await importApkg(result.filePaths[0], stores.library.get(), audioPack)
+      if (JSON.stringify(imported.library) !== JSON.stringify(stores.library.get())) stores.library.set(imported.library)
+      return imported
+    } catch (error) {
+      return { library: stores.library.get(), report: null, cancelled: false, audioClips: 0, skippedDecks: 0, error: error instanceof Error ? error.message : String(error) }
+    }
   })
 
   ipcMain.handle('files:importZip', async (): Promise<{ library: LibraryData; report: ImportReport | null; cancelled: boolean; error?: string }> => {
@@ -163,6 +214,7 @@ app.whenReady().then(() => {
   // 彻底移除默认菜单栏（autoHideMenuBar 只是隐藏，按 Alt 还会弹出）
   Menu.setApplicationMenu(null)
   stores = createStores()
+  audioPack = new AudioPack()
   registerIpc()
   createWindow()
 

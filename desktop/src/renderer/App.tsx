@@ -15,6 +15,7 @@ import { SearchScreen } from './screens/SearchScreen'
 import { CardEditScreen } from './screens/CardEditScreen'
 import { MoveCardScreen, MoveItemScreen } from './screens/MoveScreens'
 import { SyncScreen } from './screens/SyncScreen'
+import { invalidateAudioStatus } from './audio'
 import { SettingsScreen } from './screens/SettingsScreen'
 
 export default function App() {
@@ -98,6 +99,8 @@ export default function App() {
       setInfo('正在同步…')
       try {
         const summary = await window.cards.runSync()
+        invalidateAudioStatus()
+        window.dispatchEvent(new Event('cards-audio-changed'))
         const [lib, m] = await Promise.all([window.cards.getLibrary(), window.cards.getSyncMeta()])
         libraryRef.current = lib
         setLibrary(lib)

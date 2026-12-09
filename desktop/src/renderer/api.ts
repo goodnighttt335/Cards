@@ -10,6 +10,12 @@ export interface ImportResult {
   error?: string
 }
 
+export interface AudioStatus {
+  exists: boolean
+  clips: number
+  size: number
+}
+
 export interface ExportResult {
   cancelled: boolean
   path?: string
@@ -29,6 +35,11 @@ declare global {
       saveSyncConfig: (config: WebDavConfig) => Promise<SyncMeta>
       testSync: () => Promise<string>
       runSync: () => Promise<string>
+      getAudioStatus: () => Promise<AudioStatus>
+      readAudio: (name: string) => Promise<{ dataUrl: string } | null>
+      importAudio: () => Promise<{ cancelled: boolean; clips: number }>
+      exportAudio: () => Promise<{ cancelled: boolean; path?: string }>
+      importApkg: () => Promise<ImportResult & { audioClips: number; skippedDecks: number }>
       importFiles: () => Promise<ImportResult>
       importZip: () => Promise<ImportResult>
       exportZip: () => Promise<ExportResult>

@@ -71,6 +71,8 @@ export function SettingsScreen({ ctx }: ScreenProps) {
         <Switch label="菜单里的「学习」" checked={s.menuStudy} onChange={(v) => set({ menuStudy: v })} />
         <Switch label="菜单里的「练习」" checked={s.menuPractice} onChange={(v) => set({ menuPractice: v })} />
         <Switch label="显示学习提示" checked={s.showTipsButton} onChange={(v) => set({ showTipsButton: v })} />
+        <Switch label="翻面后 / 拼写开始时自动朗读" checked={s.autoPlayAudio} onChange={(v) => set({ autoPlayAudio: v })} />
+        <p className="hint">优先播放与手机端共享的离线录音；没有录音时使用系统语音。Windows 可在「设置 → 时间和语言 → 语音」中添加日语或英语语音包。</p>
         <Field label={`每日新卡目标（0 = 不限，当前 ${s.dailyNewLimit}）`}>
           <input type="number" min="0" value={s.dailyNewLimit} onChange={(e) => set({ dailyNewLimit: Math.max(0, parseInt(e.target.value || '0', 10)) })} />
         </Field>

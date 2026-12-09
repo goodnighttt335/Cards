@@ -132,7 +132,10 @@ main { flex: 1; width: 100%; padding: 24px 26px 60px; }
 .item-list.compact .item-row { padding: 3px 8px; }
 .card-front { font-weight: 500; }
 
-.menu-panel { display: flex; gap: 6px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin: 8px 0; }
+.dropdown { position: relative; }
+.dropdown-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 160px; padding: 5px; background: var(--raised); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(16, 24, 40, .16); }
+.dropdown-menu button { display: block; width: 100%; padding: 8px 12px; text-align: left; border: none; background: transparent; border-radius: 5px; white-space: nowrap; }
+.dropdown-menu button:hover:not(:disabled) { background: var(--surface); }
 
 .filter-bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin: 10px 0; }
 .filter-bar label { display: flex; align-items: center; gap: 5px; font-size: 13px; }
@@ -150,6 +153,10 @@ main { flex: 1; width: 100%; padding: 24px 26px 60px; }
 .study-card { border: 2px solid var(--fg); border-radius: 10px; min-height: 280px; padding: 28px; display: flex; flex-direction: column; justify-content: center; gap: 22px; text-align: center; cursor: pointer; }
 .study-card.left { text-align: left; }
 .card-face { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.card-speak { margin-left: 12px; }
+.speak-button { position: relative; display: inline-flex; vertical-align: middle; }
+.speak-error { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: 240px; padding: 8px 10px; border: 1px solid var(--danger); border-radius: 6px; background: var(--raised); color: var(--danger); font-size: 12px; text-align: left; box-shadow: var(--shadow); }
+.card-detail-front, .spell-meaning { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .card-face.back { border-top: 1px solid var(--border); padding-top: 20px; }
 .reveal { padding: 12px; font-size: 15px; }
 .ratings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
@@ -177,3 +184,8 @@ main { flex: 1; width: 100%; padding: 24px 26px 60px; }
 .modal-head h2 { font-size: 16px; margin: 0; }
 .modal-body { padding: 8px 18px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
+
+.card-detail { padding: 4px 0 12px; }
+.card-detail-meta { margin-bottom: 14px; }
+.card-detail-front { font-size: 24px; font-weight: 700; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-detail-back { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 16px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }

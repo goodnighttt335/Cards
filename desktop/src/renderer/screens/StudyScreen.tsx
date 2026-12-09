@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ScreenProps } from '../model'
 import { Empty, RichText } from '../components'
 import { Fsrs, Rating } from '../../shared/fsrs'
@@ -12,6 +12,8 @@ import { requeueAgain } from '../../shared/types'
 import { sessionNewLimit } from '../../shared/libraryOps'
 import { dailyNewLimitFor } from '../../shared/settings'
 import { studyDay, type Card } from '../../shared/types'
+import { playCard, stopSpeech } from '../audio'
+import { SpeakButton } from '../SpeakButton'
 
 export function StudyScreen({ ctx, route }: ScreenProps) {
   if (route?.kind !== 'study') return null
@@ -51,6 +53,11 @@ export function StudyScreen({ ctx, route }: ScreenProps) {
   const currentId = queue[0]
   const card = currentId ? lib.cards.find((c) => c.id === currentId) : undefined
 
+  useEffect(() => {
+    if (revealed && card && ctx.settings.autoPlayAudio) void playCard(card).catch(() => undefined)
+    return () => stopSpeech()
+  }, [card?.id, revealed, ctx.settings.autoPlayAudio])
+
   async function rate(rating: Rating) {
     if (!card) return
     await ctx.rateCard(card.id, rating)
@@ -70,8 +77,8 @@ export function StudyScreen({ ctx, route }: ScreenProps) {
         <div className="page-actions">
           {practice && <button onClick={() => setFiltersOpen(!filtersOpen)}>筛选</button>}
           {ctx.settings.showShuffleButton && <button onClick={restart}>重排</button>}
-          {card && <button className="icon-btn" title="星标" onClick={() => ctx.toggleStar(card.id)}>{card.starred ? '★' : '☆'}</button>}
           {card && <button onClick={() => ctx.go({ kind: 'editCard', deckId: card.deckId, cardId: card.id })}>编辑</button>}
+          {card && <button className="icon-btn" title="星标" onClick={() => ctx.toggleStar(card.id)}>{card.starred ? '★' : '☆'}</button>}
         </div>
       </div>
 
@@ -125,6 +132,7 @@ function CardView({
     <div className={`study-card ${settings.leftAlignCards ? 'left' : ''}`} onClick={() => !revealed && onReveal()}>
       <div className="card-face" style={{ fontSize: size(settings.frontSize) }}>
         <RichText text={card.front} />
+        <SpeakButton card={card} className="card-speak" />
       </div>
       {revealed && (
         <div className="card-face back" style={{ fontSize: size(settings.backSize) }}>

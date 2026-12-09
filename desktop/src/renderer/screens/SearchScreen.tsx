@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ScreenProps } from '../model'
 import { Empty, Field, RichText, Section } from '../components'
 import { searchLibrary, DEFAULT_SEARCH_SCOPE, type SearchScope } from '../../shared/libraryOps'
+import { SpeakButton } from '../SpeakButton'
 
 export function SearchScreen({ ctx }: ScreenProps) {
   const [query, setQuery] = useState('')
@@ -63,6 +64,7 @@ export function SearchScreen({ ctx }: ScreenProps) {
                   <RichText text={c.front} className="card-front" />
                   <RichText text={c.back} className="muted" />
                 </button>
+                <SpeakButton card={c} />
               </li>
             ))}
           </ul>

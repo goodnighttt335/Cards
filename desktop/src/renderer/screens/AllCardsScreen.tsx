@@ -3,6 +3,8 @@ import type { ScreenProps } from '../model'
 import { Confirm, Empty, Field, Modal, RichText } from '../components'
 import { deckOf } from '../../shared/libraryOps'
 import { newId, NEW_REVIEW, type Card } from '../../shared/types'
+import { VirtualCardList } from '../VirtualCardList'
+import { SpeakButton } from '../SpeakButton'
 
 export function AllCardsScreen({ ctx, route }: ScreenProps) {
   if (route?.kind !== 'allCards') return null
@@ -50,20 +52,21 @@ export function AllCardsScreen({ ctx, route }: ScreenProps) {
       {!shown.length ? (
         <Empty>{query ? '没有匹配的卡片' : '还没有卡片，点「＋ 新卡片」添加。'}</Empty>
       ) : (
-        <ul className="item-list">
-          {shown.map((c) => (
-            <li key={c.id} className="item-row">
+        <VirtualCardList items={shown} itemKey={(c) => c.id}>
+          {(c) => (
+            <div className="item-row" role="listitem">
               <button className="item-main" onClick={() => ctx.go({ kind: 'editCard', deckId: c.deckId, cardId: c.id })}>
                 <RichText text={c.front} className="card-front" />
                 <RichText text={c.back} className="muted" />
               </button>
               <div className="item-tools">
+                <SpeakButton card={c} />
                 <button className="icon-btn" onClick={() => ctx.toggleStar(c.id)}>{c.starred ? '★' : '☆'}</button>
                 <button className="icon-btn danger" onClick={() => setConfirmDelete(c.id)}>×</button>
               </div>
-            </li>
-          ))}
-        </ul>
+            </div>
+          )}
+        </VirtualCardList>
       )}
 
       {newCard && (

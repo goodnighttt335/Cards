@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ScreenProps } from '../model'
 import { Empty, RichText } from '../components'
 import { buildSpellTiles, isSpellCorrect, spellPrompt } from '../../shared/spelling'
+import { playCard, stopSpeech } from '../audio'
+import { SpeakButton } from '../SpeakButton'
 
 export function SpellQuizScreen({ ctx, route }: ScreenProps) {
   if (route?.kind !== 'spell') return null
@@ -31,6 +33,11 @@ export function SpellQuizScreen({ ctx, route }: ScreenProps) {
     setTyped('')
     setResult(null)
   }, [index, prompt?.target])
+
+  useEffect(() => {
+    if (card && ctx.settings.autoPlayAudio) void playCard(card).catch(() => undefined)
+    return () => stopSpeech()
+  }, [card?.id, ctx.settings.autoPlayAudio])
 
   function submit() {
     if (!prompt) return
@@ -81,6 +88,7 @@ export function SpellQuizScreen({ ctx, route }: ScreenProps) {
         <div className="spell-card">
           <div className="spell-meaning">
             <RichText text={prompt.meaning} />
+            <SpeakButton card={card} />
           </div>
           {ctx.settings.spellShowKanjiHint && prompt.kanjiHint && (
             <p className="muted">提示：<RichText text={prompt.kanjiHint} /></p>

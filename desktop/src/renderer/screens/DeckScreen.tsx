@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ScreenProps } from '../model'
 import { Confirm, Empty, Field, Modal, RichText } from '../components'
 import { sessionNewLimit, studyQueueWithFilters } from '../../shared/libraryOps'
 import { dailyNewLimitFor, type AppSettings } from '../../shared/settings'
 import { deckOf, deckPath } from '../../shared/libraryOps'
 import { studyDay } from '../../shared/types'
+import { VirtualCardList } from '../VirtualCardList'
+import { SpeakButton } from '../SpeakButton'
 
 export function DeckScreen({ ctx, route }: ScreenProps) {
   if (route?.kind !== 'deck') return null
@@ -16,6 +18,23 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
   const [newLimit, setNewLimit] = useState(String(dailyNewLimitFor(ctx.settings, deckId) || ''))
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!menu) return
+    function closeOnOutsideClick(event: MouseEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) setMenu(false)
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMenu(false)
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [menu])
 
   if (!deck) return <Empty>牌组不存在或已被删除。</Empty>
 
@@ -55,17 +74,20 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
           <button onClick={() => ctx.go({ kind: 'spell', cardIds: cards.map((c) => c.id), title: `${deck.name} · 拼写` })}>拼写自测</button>
           <button onClick={() => ctx.go({ kind: 'allCards', deckId })}>全部卡片</button>
           <button onClick={() => ctx.go({ kind: 'today', deckIds: [deckId], title: `${deck.name} · 今日已学` })}>今日已学</button>
-          {ctx.settings.showPlayButton && <button onClick={() => setMenu(!menu)}>▾ 更多</button>}
+          {ctx.settings.showPlayButton && (
+            <div className="dropdown" ref={menuRef}>
+              <button aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>▾ 更多</button>
+              {menu && (
+                <div className="dropdown-menu" role="menu">
+                  <button role="menuitem" onClick={() => { setEditing(true); setMenu(false) }}>每日新卡目标</button>
+                  <button role="menuitem" onClick={() => { ctx.exportDeck(deckId); setMenu(false) }}>导出牌组</button>
+                  <button role="menuitem" onClick={() => { ctx.updateLibrary((l) => ({ ...l, cards: l.cards.map((c) => c.deckId === deckId ? { ...c, starred: true } : c) })); setMenu(false) }}>全部加星标</button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
-
-      {menu && (
-        <div className="menu-panel">
-          <button onClick={() => { setEditing(true); setMenu(false) }}>每日新卡目标</button>
-          <button onClick={() => { ctx.exportDeck(deckId); setMenu(false) }}>导出牌组</button>
-          <button onClick={() => { ctx.updateLibrary((l) => ({ ...l, cards: l.cards.map((c) => c.deckId === deckId ? { ...c, starred: true } : c) })); setMenu(false) }}>全部加星标</button>
-        </div>
-      )}
 
       {ctx.settings.showTipsButton && (
         <p className="hint-line">
@@ -77,9 +99,9 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
       {!cards.length ? (
         <Empty>这个牌组还没有卡片。点「全部卡片」页右上角添加。</Empty>
       ) : (
-        <ul className="item-list">
-          {cards.map((c) => (
-            <li key={c.id} className="item-row">
+        <VirtualCardList items={cards} itemKey={(c) => c.id}>
+          {(c) => (
+            <div className="item-row" role="listitem">
               <button className="item-main" onClick={() => ctx.go({ kind: 'editCard', deckId, cardId: c.id })}>
                 <RichText text={c.front} className="card-front" />
                 <RichText text={c.back} className="muted" />
@@ -87,13 +109,14 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
                 {c.starred && <span className="tag">★</span>}
               </button>
               <div className="item-tools">
+                <SpeakButton card={c} />
                 <button className="icon-btn" title="切换星标" onClick={() => ctx.toggleStar(c.id)}>{c.starred ? '★' : '☆'}</button>
                 <button className="icon-btn" title="移动卡片" onClick={() => ctx.go({ kind: 'moveCard', cardId: c.id })}>⇄</button>
                 <button className="icon-btn danger" title="删除" onClick={() => setConfirmDelete(c.id)}>×</button>
               </div>
-            </li>
-          ))}
-        </ul>
+            </div>
+          )}
+        </VirtualCardList>
       )}
 
       {confirmDelete && (

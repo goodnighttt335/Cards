@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ScreenProps } from '../model'
 import { Confirm, Field, Section } from '../components'
 import { NEW_REVIEW, newId, type Card } from '../../shared/types'
+import { SpeakButton } from '../SpeakButton'
 
 export function CardEditScreen({ ctx, route }: ScreenProps) {
   if (route?.kind !== 'editCard') return null
@@ -53,7 +54,10 @@ export function CardEditScreen({ ctx, route }: ScreenProps) {
         <Field label="背面（答案）">
           <textarea rows={5} value={back} onChange={(e) => { setBack(e.target.value); setError('') }} placeholder="例：ねこ / cat" />
         </Field>
-        <p className="hint">支持 **粗体** 和 *斜体*。日语卡片第一行写假名读音，拼写自测会自动识别。</p>
+        <div className="row">
+          <SpeakButton card={{ id: card?.id ?? 'preview', deckId, front: front.trim(), back: back.trim(), review: card?.review ?? { ...NEW_REVIEW }, starred }} />
+          <p className="hint">支持 **粗体** 和 *斜体*。日语卡片第一行写假名读音，拼写自测会自动识别。</p>
+        </div>
       </Section>
 
       <Section title="设置">

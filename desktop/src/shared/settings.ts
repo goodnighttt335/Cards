@@ -97,7 +97,7 @@ export function defaultSettings(): AppSettings {
     backupEveryDays: 30,
     lastBackupAt: 0,
     backupPromptAt: 0,
-    dailyNewLimit: 0,
+    dailyNewLimit: 20,
     deckDailyNewLimits: {},
     autoPlayAudio: true,
     spellInputMode: 'auto',
