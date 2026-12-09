@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ScreenProps } from '../model'
 import { BackButton, Confirm, Empty, Field, Modal, RichText, useStudyTime } from '../components'
-import { buildStudyTasks, deckOf, deckPath, nextDue, remainingNewCards, sessionNewLimit, studyQueueWithFilters } from '../../shared/libraryOps'
+import { buildStudyTasks, deckOf, deckPath, nextDue, remainingNewCards, sessionNewLimit, studyQueueWithFilters, todayStudied } from '../../shared/libraryOps'
 import { Fsrs } from '../../shared/fsrs'
 import { dailyNewLimitFor, type AppSettings } from '../../shared/settings'
 import { spellPrompt } from '../../shared/spelling'
@@ -48,6 +48,9 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
   const limit = sessionNewLimit(lib, deckLimit, day, ids)
   const newRemaining = remainingNewCards(lib, deckLimit, day, ids)
   const studiedToday = newCardsStudiedOn(lib, day, ids)
+  const today = todayStudied(lib, day, ids)
+  const todayTotal = today.learned.length + today.reviewed.length
+  const hasStudiedToday = todayTotal > 0 || studiedToday > 0
   const studyFilters = { due: false, new: false, starred: false }
   const tasks = buildStudyTasks(lib, ids, now, limit, studyFilters)
   const n = tasks.length
@@ -67,18 +70,22 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
     ? `今日已完成 ✓ · 加学 ${n}`
     : todayDone && n === 0
       ? '今日任务已全部完成 ✓'
-      : n > 0
-        ? `开始学习 · ${n}`
-        : '暂无待学卡片'
+      : n > 0 && hasStudiedToday
+        ? `继续学习 · ${n}`
+        : n > 0
+          ? `开始学习 · ${n}`
+          : '暂无待学卡片'
   const taskSummary = todayDone
     ? [`今日新学 ${studiedToday}/${deckLimit} · 到期已清`, next != null ? `${Fsrs.formatInterval(next - now)}后复习` : ''].filter(Boolean).join(' · ')
     : n > 0 && goalReached
       ? [`今日新学已达标（${studiedToday}/${deckLimit}）`, breakdown ? `剩余 ${breakdown}` : ''].filter(Boolean).join(' · ')
-      : n > 0 && breakdown
-        ? `含 ${breakdown}`
-        : next != null
-          ? `${Fsrs.formatInterval(next - now)}后复习`
-          : ''
+      : n > 0 && hasStudiedToday
+        ? [deckLimit > 0 ? `今日新学 ${studiedToday}/${deckLimit}` : `今日已学 ${todayTotal}`, breakdown ? `还剩 ${breakdown}` : ''].filter(Boolean).join(' · ')
+        : n > 0 && breakdown
+          ? `含 ${breakdown}`
+          : next != null
+            ? `${Fsrs.formatInterval(next - now)}后复习`
+            : ''
   const preview = studyQueueWithFilters(lib, ids, now, limit, filters, false)
 
   function openStudy() {

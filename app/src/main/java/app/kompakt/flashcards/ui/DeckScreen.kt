@@ -166,6 +166,8 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                         val dueRecCount = recCards.count { !it.review.isNew }
                         val newRecCount = recCards.count { it.review.isNew }
                         val studiedToday = data.newCardsStudiedOn(day, setOf(deckId))
+                        val todayTotal = remember(data, day, deckId) { data.todayStudied(day, setOf(deckId)).total }
+                        val hasStudiedToday = todayTotal > 0 || studiedToday > 0
                         val goalReached = deckLimit > 0 && newRemaining == 0
                         val todayDone = goalReached && dueRecCount == 0 && spellTasks == 0
                         val next = if (c.total > 0) data.nextDue(setOf(deckId)) else null
@@ -173,6 +175,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                             text = when {
                                 todayDone && n > 0 -> "今日已完成 ✓ · 加学 $n"
                                 todayDone && n == 0 -> "今日任务已全部完成 ✓"
+                                n > 0 && hasStudiedToday -> "继续学习 · $n"
                                 n > 0 -> "开始学习 · $n"
                                 else -> "暂无待学卡片"
                             },
@@ -193,6 +196,10 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                             n > 0 && goalReached -> buildList {
                                 add("今日新学已达标（$studiedToday/$deckLimit）")
                                 if (breakdown.isNotEmpty()) add("剩余 $breakdown")
+                            }.joinToString(" · ")
+                            n > 0 && hasStudiedToday -> buildList {
+                                if (deckLimit > 0) add("今日新学 $studiedToday/$deckLimit") else add("今日已学 $todayTotal")
+                                if (breakdown.isNotEmpty()) add("还剩 $breakdown")
                             }.joinToString(" · ")
                             n > 0 && breakdown.isNotEmpty() -> "含 $breakdown"
                             next != null -> "${Fsrs.formatInterval(next - now)}后复习"
