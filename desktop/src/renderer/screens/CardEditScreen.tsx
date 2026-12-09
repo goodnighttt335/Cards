@@ -25,10 +25,11 @@ export function CardEditScreen({ ctx, route }: ScreenProps) {
       front: front.trim(),
       back: back.trim(),
       review: card?.review ?? { ...NEW_REVIEW },
+      spellReview: card?.spellReview,
       starred,
     }
     ctx.updateLibrary((l) => {
-      const cards = isNew ? [...l.cards, next] : l.cards.map((c) => (c.id === next.id ? next : c))
+      const cards = isNew ? [...l.cards, next] : l.cards.map((c) => (c.id === next.id ? { ...next, review: c.review, spellReview: c.spellReview } : c))
       return { ...l, cards }
     })
     ctx.back()
@@ -56,7 +57,7 @@ export function CardEditScreen({ ctx, route }: ScreenProps) {
         </Field>
         <div className="row">
           <SpeakButton card={{ id: card?.id ?? 'preview', deckId, front: front.trim(), back: back.trim(), review: card?.review ?? { ...NEW_REVIEW }, starred }} />
-          <p className="hint">支持 **粗体** 和 *斜体*。日语卡片第一行写假名读音，拼写自测会自动识别。</p>
+          <p className="hint">支持 **粗体** 和 *斜体*。日语卡片第一行写假名读音，默写会自动识别。</p>
         </div>
       </Section>
 

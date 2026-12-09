@@ -149,7 +149,8 @@ export function CardDetailModal({
       }
     >
       <div className="card-detail">
-        <div className="card-detail-meta muted">{deckName} · 复习 {card.review.reps} 次</div>
+        <div className="card-detail-meta muted">{deckName} · 认词复习 {card.review.reps} 次</div>
+        {card.spellReview && <p className="muted">默写：{card.spellReview.reps ? `${card.spellReview.reps} 次考核 · ${card.spellReview.relearning ? '待巩固' : '已安排复习'}` : '已解锁，尚未考核'} · 下次 {new Date(card.spellReview.due).toLocaleString('zh-CN')}</p>}
         <div className="card-detail-front"><RichText text={card.front} /><SpeakButton card={card} /></div>
         <div className="card-detail-back"><RichText text={card.back} /></div>
       </div>

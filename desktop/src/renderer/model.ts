@@ -1,3 +1,5 @@
+import type { StudyTask } from '../shared/session'
+import type { Rating } from '../shared/fsrs'
 import type { LibraryData } from '../shared/types'
 import type { AppSettings, NavTab } from '../shared/settings'
 import type { SyncMeta } from '../shared/syncTypes'
@@ -28,6 +30,7 @@ export interface AppContext {
   selectTab: (tab: NavTab) => void
   updateLibrary: (fn: (lib: LibraryData) => LibraryData) => void
   updateSettings: (fn: (settings: AppSettings) => AppSettings) => void
+  completeTask: (task: StudyTask, rating: Rating | undefined, outcome: Rating) => Promise<LibraryData>
   rateCard: (cardId: string, rating: number) => Promise<void>
   toggleStar: (cardId: string) => Promise<void>
   runSync: () => Promise<void>

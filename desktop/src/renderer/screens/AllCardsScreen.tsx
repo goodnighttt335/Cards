@@ -77,7 +77,7 @@ export function AllCardsScreen({ ctx, route }: ScreenProps) {
         }>
           <Field label="正面"><textarea rows={3} value={front} onChange={(e) => setFront(e.target.value)} /></Field>
           <Field label="背面"><textarea rows={4} value={back} onChange={(e) => setBack(e.target.value)} /></Field>
-          <p className="hint">可以用 **粗体** 和 *斜体*，第一行的假名读音会被拼写自测识别。</p>
+          <p className="hint">可以用 **粗体** 和 *斜体*，第一行的假名读音会被默写识别。</p>
         </Modal>
       )}
 

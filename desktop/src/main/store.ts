@@ -25,7 +25,7 @@ export class JsonFile<T> {
   set(value: T): void {
     fs.mkdirSync(path.dirname(this.file), { recursive: true })
     const tmp = `${this.file}.tmp`
-    fs.writeFileSync(tmp, JSON.stringify(value), 'utf8')
+    fs.writeFileSync(tmp, JSON.stringify(value, (key, entry) => key === 'spellReview' && entry == null ? undefined : entry), 'utf8')
     fs.renameSync(tmp, this.file)
   }
 

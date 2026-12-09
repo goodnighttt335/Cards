@@ -1,4 +1,5 @@
 @echo off
+setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
 
@@ -7,18 +8,20 @@ set "ELECTRON_RUN_AS_NODE="
 
 if not exist "node_modules\electron\dist\electron.exe" (
   echo [!] Electron binary missing, running npm install...
-  call npm install || exit /b 1
+  call npm install
+  if errorlevel 1 goto :failed
 )
 
-if "%~1"=="build" (
-  echo [*] Rebuilding...
-  call npm run build || exit /b 1
-)
-
-if not exist "dist\main\main\main.js" (
-  echo [*] First run, building...
-  call npm run build || exit /b 1
-)
+rem Always rebuild so switching branches or editing sources cannot launch stale dist files.
+echo [*] Building the current Cards Desktop sources...
+call npm run build
+if errorlevel 1 goto :failed
 
 echo [*] Starting Cards Desktop...
 start "" "%~dp0node_modules\electron\dist\electron.exe" .
+exit /b 0
+
+:failed
+echo [!] Build failed. Cards was not started. See the error above.
+pause
+exit /b 1

@@ -79,7 +79,7 @@ export function SettingsScreen({ ctx }: ScreenProps) {
         <p className="hint">单个牌组可以单独覆盖，在牌组页「▾ 更多 → 每日新卡目标」里设置。</p>
       </Section>
 
-      <Section title="拼写自测">
+      <Section title="默写">
         <Field label="输入方式">
           <select value={s.spellInputMode} onChange={(e) => set({ spellInputMode: e.target.value as SpellInputMode })}>
             <option value="auto">自动（英语键盘 / 日语拼块）</option>
@@ -87,7 +87,7 @@ export function SettingsScreen({ ctx }: ScreenProps) {
             <option value="keyboard">键盘输入</option>
           </select>
         </Field>
-        <Switch label="显示汉字提示" checked={s.spellShowKanjiHint} onChange={(v) => set({ spellShowKanjiHint: v })} />
+        <Switch label="允许汉字提示" checked={s.spellShowKanjiHint} onChange={(v) => set({ spellShowKanjiHint: v })} />
       </Section>
 
       <Section title="列表显示">

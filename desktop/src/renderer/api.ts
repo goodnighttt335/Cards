@@ -1,3 +1,5 @@
+import type { StudyTask } from '../shared/session'
+import type { Rating } from '../shared/fsrs'
 import type { LibraryData } from '../shared/types'
 import type { SyncMeta, WebDavConfig } from '../shared/syncTypes'
 import type { AppSettings } from '../shared/settings'
@@ -33,6 +35,7 @@ declare global {
     cards: {
       getLibrary: () => Promise<LibraryData>
       setLibrary: (library: LibraryData) => Promise<LibraryData>
+      completeTask: (task: StudyTask, rating: Rating | undefined, outcome: Rating) => Promise<LibraryData>
       rateCard: (cardId: string, rating: number) => Promise<LibraryData>
       toggleStar: (cardId: string) => Promise<LibraryData>
       getSettings: () => Promise<AppSettings>

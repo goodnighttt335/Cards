@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ScreenProps } from '../model'
 import { BackButton, Confirm, Empty, Field, Modal, RichText } from '../components'
-import { sessionNewLimit, studyQueueWithFilters } from '../../shared/libraryOps'
+import { buildStudyTasks, sessionNewLimit, studyQueueWithFilters } from '../../shared/libraryOps'
 import { dailyNewLimitFor, type AppSettings } from '../../shared/settings'
 import { deckOf, deckPath } from '../../shared/libraryOps'
+import { spellPrompt } from '../../shared/spelling'
 import { studyDay } from '../../shared/types'
 import { VirtualCardList } from '../VirtualCardList'
 import { SpeakButton } from '../SpeakButton'
@@ -69,9 +70,8 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
           <p className="muted">{deckPath(lib, deck)} · {cards.length} 张卡片</p>
         </div>
         <div className="page-actions">
-          {ctx.settings.menuStudy && <button onClick={openStudy}>学习</button>}
+          {ctx.settings.menuStudy && <button onClick={openStudy}>学习 · {buildStudyTasks(lib, ids, now, limit, { due: false, new: false, starred: false }).length}</button>}
           {ctx.settings.menuPractice && <button onClick={openPractice}>练习</button>}
-          <button onClick={() => ctx.go({ kind: 'spell', cardIds: cards.map((c) => c.id), title: `${deck.name} · 拼写` })}>拼写自测</button>
           <button onClick={() => ctx.go({ kind: 'allCards', deckId })}>全部卡片</button>
           <button onClick={() => ctx.go({ kind: 'today', deckIds: [deckId], title: `${deck.name} · 今日已学` })}>今日已学</button>
           {ctx.settings.showPlayButton && (
@@ -79,6 +79,8 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
               <button aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>▾ 更多</button>
               {menu && (
                 <div className="dropdown-menu" role="menu">
+                  <button role="menuitem" onClick={() => { ctx.updateLibrary((l) => ({ ...l, decks: l.decks.map((d) => d.id === deckId ? { ...d, spellEnabled: !d.spellEnabled, spellChangedAt: Date.now() } : d) })); setMenu(false) }}>学习中默写：{deck.spellEnabled ? '已开启' : '已关闭'}</button>
+                  <button role="menuitem" onClick={() => { ctx.go({ kind: 'spell', cardIds: cards.filter((c) => spellPrompt(c)).map((c) => c.id), title: `${deck.name} · 自由拼写` }); setMenu(false) }}>自由拼写练习</button>
                   <button role="menuitem" onClick={() => { setEditing(true); setMenu(false) }}>每日新卡目标</button>
                   <button role="menuitem" onClick={() => { ctx.exportDeck(deckId); setMenu(false) }}>导出牌组</button>
                   <button role="menuitem" onClick={() => { ctx.updateLibrary((l) => ({ ...l, cards: l.cards.map((c) => c.deckId === deckId ? { ...c, starred: true } : c) })); setMenu(false) }}>全部加星标</button>

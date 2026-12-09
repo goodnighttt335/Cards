@@ -23,7 +23,7 @@ export function StarredScreen({ ctx }: ScreenProps) {
           {cards.length > 0 && (
             <>
               <button onClick={() => ctx.go({ kind: 'study', deckIds: [...new Set(cards.map((c) => c.deckId))], cardIds: ids, title: '收藏 · 练习', practice: true, filters: { due: false, new: false, starred: false } })}>练习</button>
-              <button onClick={() => ctx.go({ kind: 'spell', cardIds: ids, title: '收藏 · 拼写' })}>拼写自测</button>
+              <button onClick={() => ctx.go({ kind: 'spell', cardIds: ids, title: '收藏 · 拼写' })}>自由拼写</button>
             </>
           )}
         </div>

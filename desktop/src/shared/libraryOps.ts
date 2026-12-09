@@ -1,3 +1,4 @@
+import { interleaveSpelling } from './learning'
 // Ported from Library.kt on origin/feat/sync. Platform-free library operations
 // shared by the renderer UI and unit tests.
 
@@ -323,7 +324,7 @@ export function resetDeck(lib: LibraryData, deckId: string): LibraryData {
     due: 0, stability: 0, difficulty: 0, reps: 0, lapses: 0,
     lastReview: 0, relearning: false, firstStudyDay: 0,
   }
-  return { ...lib, cards: lib.cards.map((c) => (c.deckId === deckId ? { ...c, review: fresh } : c)) }
+  return { ...lib, cards: lib.cards.map((c) => (c.deckId === deckId ? { ...c, review: fresh, spellReview: null } : c)) }
 }
 
 export function resetFolder(lib: LibraryData, folderId: string | null): LibraryData {
@@ -332,7 +333,7 @@ export function resetFolder(lib: LibraryData, folderId: string | null): LibraryD
     due: 0, stability: 0, difficulty: 0, reps: 0, lapses: 0,
     lastReview: 0, relearning: false, firstStudyDay: 0,
   }
-  return { ...lib, cards: lib.cards.map((c) => (ids.has(c.deckId) ? { ...c, review: fresh } : c)) }
+  return { ...lib, cards: lib.cards.map((c) => (ids.has(c.deckId) ? { ...c, review: fresh, spellReview: null } : c)) }
 }
 
 export function orderedFolders(lib: LibraryData, parentId: string | null, manual: boolean): Folder[] {
@@ -420,4 +421,8 @@ export function sessionNewLimit(lib: LibraryData, limit: number, day: number, id
   const remaining = remainingNewCards(lib, limit, day, ids)
   if (remaining === Number.MAX_SAFE_INTEGER || remaining > 0) return remaining
   return ids ? ids.size * limit : limit
+}
+
+export function buildStudyTasks(lib: LibraryData, ids: Set<string>, now: number, newLimit: number, filters: PracticeFilter, shuffle = false) {
+  return interleaveSpelling(lib, studyQueueWithFilters(lib, ids, now, newLimit, filters, shuffle), ids, now)
 }

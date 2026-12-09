@@ -92,8 +92,7 @@ export function LibraryScreen({ ctx, route }: ScreenProps) {
 
   function openStudy() {
     if (!allIds.size) return ctx.setInfo('这里还没有卡片')
-    const dueIds = lib.cards.filter((c) => allIds.has(c.deckId) && c.review.reps > 0 && c.review.due <= Date.now()).map((c) => c.id)
-    ctx.go({ kind: 'study', deckIds: [...allIds], cardIds: dueIds.length ? dueIds : undefined, title: chain.length ? chain[chain.length - 1].name : '全部牌组', filters: { due: false, new: false, starred: false } })
+    ctx.go({ kind: 'study', deckIds: [...allIds], title: chain.length ? chain[chain.length - 1].name : '全部牌组', filters: { due: false, new: false, starred: false } })
   }
 
   const due = [...allIds].reduce((n, id) => n + (byDeck[id]?.due ?? 0), 0)
@@ -198,7 +197,6 @@ export function LibraryScreen({ ctx, route }: ScreenProps) {
                 </button>
                 <div className="item-tools">
                   <button onClick={() => ctx.go({ kind: 'study', deckIds: [d.id], title: d.name, filters: { due: false, new: false, starred: false } })}>学习</button>
-                  <button onClick={() => ctx.go({ kind: 'spell', cardIds: lib.cards.filter((x) => x.deckId === d.id).map((x) => x.id), title: `${d.name} · 拼写` })}>拼写</button>
                   <button className="icon-btn" title="重命名" onClick={() => openDialog('rename', d.id, d.name)}>✎</button>
                   {manual && (
                     <>

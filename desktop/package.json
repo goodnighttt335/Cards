@@ -15,7 +15,8 @@
     "icon": "node scripts/make-icon.js",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder --win",
-    "dist:portable": "npm run build && electron-builder --win portable"
+    "dist:portable": "npm run build && electron-builder --win portable",
+    "test:learning-ui": "electron scripts/learning-smoke.cjs"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.32",

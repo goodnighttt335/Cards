@@ -1,3 +1,5 @@
+import { applyStudyResult } from '../shared/learning'
+import type { StudyTask } from '../shared/session'
 import path from 'node:path'
 import fs from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron'
@@ -43,6 +45,11 @@ function registerIpc(): void {
     const updated = setReview(library, cardId, next, studyDay(now))
     stores.library.set(updated)
     return updated
+  })
+
+  ipcMain.handle('library:completeTask', (_event, task: StudyTask, rating: Rating | undefined, outcome: Rating) => {
+    if (!['recognition', 'spelling'].includes(task.kind) || ![1, 2, 3, 4].includes(outcome) || (rating !== undefined && ![1, 2, 3, 4].includes(rating))) throw new Error('无效的学习评分')
+    return stores.library.update((lib) => applyStudyResult(lib, task, rating, outcome, Date.now()))
   })
 
   ipcMain.handle('library:star', (_event, cardId: string) => {

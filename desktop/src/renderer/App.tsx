@@ -84,6 +84,12 @@ export default function App() {
       setSettings(next)
       window.cards.setSettings(next).catch((e) => setInfo(String(e)))
     },
+    completeTask: async (task, rating, outcome) => {
+      const next = await window.cards.completeTask(task, rating, outcome)
+      libraryRef.current = next
+      setLibrary(next)
+      return next
+    },
     rateCard: async (cardId, rating) => {
       const next = await window.cards.rateCard(cardId, rating)
       libraryRef.current = next
@@ -146,7 +152,10 @@ export default function App() {
       )}
 
       <main>
-        <ScreenFor ctx={ctx} tab={tab} route={route} />
+        {stack.map((entry, index) => entry.kind === 'study' ? (
+          <div key={index} hidden={entry !== route}><StudyScreen ctx={ctx} route={entry} /></div>
+        ) : null)}
+        {route?.kind !== 'study' && <ScreenFor ctx={ctx} tab={tab} route={route} />}
       </main>
     </div>
   )

@@ -11,6 +11,7 @@ export function TodayScreen({ ctx, route }: ScreenProps) {
   const day = studyDay(Date.now())
   const ids = route.deckIds ? new Set(route.deckIds) : undefined
   const { learned, reviewed } = todayStudied(lib, day, ids)
+  const spelled = lib.cards.filter((c) => (!ids || ids.has(c.deckId)) && c.spellReview && c.spellReview.reps > 0 && studyDay(c.spellReview.lastReview) === day)
   const title = route.title ?? '今日已学'
   const [detailCardId, setDetailCardId] = useState<string | null>(null)
   const detailCard = detailCardId ? lib.cards.find((c) => c.id === detailCardId) : null
@@ -33,7 +34,8 @@ export function TodayScreen({ ctx, route }: ScreenProps) {
         </div>
       </div>
 
-      {!learned.length && !reviewed.length && <Empty>今天还没有学习记录。</Empty>}
+      {spelled.length > 0 && <p className="hint">今日默写考核 {spelled.length} 个词 · 待巩固 {spelled.filter((c) => c.spellReview!.relearning).length} 个</p>}
+      {!learned.length && !reviewed.length && !spelled.length && <Empty>今天还没有学习记录。</Empty>}
 
       <Section title={`新学（${learned.length}）`}>
         <CardList ids={learned.map((c) => c.id)} ctx={ctx} onReview={setDetailCardId} onEdit={editCard} />
