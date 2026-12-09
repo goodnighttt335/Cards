@@ -32,7 +32,7 @@ data class WebDavConfig(
 class WebDavException(message: String) : IOException(message)
 
 data class RemoteMeta(val size: Long, val etag: String?, val lastModified: String?) {
-    val version: String? get() = etag ?: lastModified
+    val version: String? get() = etag ?: lastModified?.let { "$it:$size" }
 }
 
 internal object WebDavClient {

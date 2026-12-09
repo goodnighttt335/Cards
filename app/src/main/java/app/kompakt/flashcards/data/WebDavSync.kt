@@ -210,6 +210,17 @@ class WebDavSyncStore(context: Context) {
             WebDavClient.ensureFolder(cfg)
             val pack = OfflineAudioPack(context)
 
+            var localEntries = pack.listEntries()
+            val applied = prefs.getStringSet(KEY_APPLIED_AUDIO_PACKS, emptySet()).orEmpty().toMutableSet()
+            val manifestHead = WebDavClient.headMeta(cfg, AUDIO_MANIFEST_FILE)
+            val manifestHeadVer = manifestHead?.version
+            val cachedVer = prefs.getString(KEY_AUDIO_MANIFEST_ETAG, null)
+            val cachedCount = prefs.getInt(KEY_AUDIO_LOCAL_COUNT, -1)
+            if (manifestHeadVer != null && manifestHeadVer == cachedVer && localEntries.size == cachedCount) {
+                return@runCatching if (localEntries.isEmpty()) "本地和远端都没有离线音频包。"
+                else "离线音频已一致（共 ${localEntries.size} 条 · 0 B）。"
+            }
+
             var bytesTransferred = 0L
             var downloadedClips = 0
             var uploadedClips = 0
@@ -217,6 +228,7 @@ class WebDavSyncStore(context: Context) {
             val manifestPair = WebDavClient.getBytes(cfg, AUDIO_MANIFEST_FILE)
             val packs = mutableListOf<AudioPackEntry>()
             var manifestDirty = false
+            var manifestVersion = manifestHeadVer ?: manifestPair?.second
 
             if (manifestPair != null) {
                 bytesTransferred += manifestPair.first.size
@@ -230,6 +242,7 @@ class WebDavSyncStore(context: Context) {
                         if (WebDavClient.downloadToFile(cfg, AUDIO_FILE, temp)) {
                             bytesTransferred += temp.length()
                             downloadedClips += pack.mergeFromZip(temp)
+                            localEntries = pack.listEntries()
                         }
                     } finally {
                         temp.delete()
@@ -237,22 +250,25 @@ class WebDavSyncStore(context: Context) {
                 }
             }
 
-            var localEntries = pack.listEntries()
             val remoteEntries = HashSet<String>()
             for (p in packs) remoteEntries += p.entries
 
-            // 1. Download only delta packs that contain entries missing locally.
-            val packsToFetch = packs.filter { p -> p.entries.any { it !in localEntries } }
+            // 1. Download only delta packs that are not yet applied and contain entries missing locally.
+            val packsToFetch = packs.filter { p -> p.file !in applied && p.entries.any { it !in localEntries } }
             for (p in packsToFetch) {
                 val temp = File.createTempFile("webdav-delta-", ".zip", context.cacheDir)
                 try {
                     if (WebDavClient.downloadToFile(cfg, "$AUDIO_PACKS_DIR/${p.file}", temp)) {
                         bytesTransferred += temp.length()
                         downloadedClips += pack.mergeFromZip(temp)
+                        applied += p.file
                     }
                 } finally {
                     temp.delete()
                 }
+            }
+            for (p in packs) {
+                if (p.entries.all { it in localEntries }) applied += p.file
             }
             if (packsToFetch.isNotEmpty()) {
                 localEntries = pack.listEntries()
@@ -263,14 +279,17 @@ class WebDavSyncStore(context: Context) {
             if (missingOnRemote.isNotEmpty()) {
                 val deltaFile = File.createTempFile("webdav-upload-", ".zip", context.cacheDir)
                 try {
-                    pack.buildDeltaPack(missingOnRemote, deltaFile)
-                    val fileName = packFileName(missingOnRemote)
-                    WebDavClient.uploadFile(cfg, "$AUDIO_PACKS_DIR/$fileName", deltaFile)
-                    val deltaSize = deltaFile.length()
-                    bytesTransferred += deltaSize
-                    uploadedClips = missingOnRemote.size
-                    packs += AudioPackEntry(file = fileName, size = deltaSize, entries = missingOnRemote)
-                    manifestDirty = true
+                    val written = pack.buildDeltaPack(missingOnRemote, deltaFile)
+                    if (written.isNotEmpty()) {
+                        val fileName = packFileName(written)
+                        WebDavClient.uploadFile(cfg, "$AUDIO_PACKS_DIR/$fileName", deltaFile)
+                        val deltaSize = deltaFile.length()
+                        bytesTransferred += deltaSize
+                        uploadedClips = written.size
+                        packs += AudioPackEntry(file = fileName, size = deltaSize, entries = written)
+                        applied += fileName
+                        manifestDirty = true
+                    }
                 } finally {
                     deltaFile.delete()
                 }
@@ -278,9 +297,16 @@ class WebDavSyncStore(context: Context) {
 
             if (manifestDirty || (manifestPair == null && packs.isNotEmpty())) {
                 val manifestBytes = SyncCodec.gzip(AudioManifestCodec.encode(AudioManifest(packs = packs)))
-                WebDavClient.putBytes(cfg, AUDIO_MANIFEST_FILE, manifestBytes)
+                val putEtag = WebDavClient.putBytes(cfg, AUDIO_MANIFEST_FILE, manifestBytes)
                 bytesTransferred += manifestBytes.size
+                manifestVersion = WebDavClient.headMeta(cfg, AUDIO_MANIFEST_FILE)?.version ?: putEtag ?: manifestVersion
             }
+
+            prefs.edit().apply {
+                if (manifestVersion != null) putString(KEY_AUDIO_MANIFEST_ETAG, manifestVersion) else remove(KEY_AUDIO_MANIFEST_ETAG)
+                putInt(KEY_AUDIO_LOCAL_COUNT, localEntries.size)
+                putStringSet(KEY_APPLIED_AUDIO_PACKS, applied)
+            }.apply()
 
             when {
                 downloadedClips == 0 && uploadedClips == 0 && localEntries.isEmpty() ->
@@ -328,5 +354,8 @@ class WebDavSyncStore(context: Context) {
         const val KEY_LAST_SUMMARY = "lastSummary"
         const val KEY_CATALOG_HASH = "catalogHash"
         const val KEY_CATALOG_ETAG = "catalogEtag"
+        const val KEY_AUDIO_MANIFEST_ETAG = "audioManifestEtag"
+        const val KEY_AUDIO_LOCAL_COUNT = "audioLocalCount"
+        const val KEY_APPLIED_AUDIO_PACKS = "appliedAudioPacks"
     }
 }

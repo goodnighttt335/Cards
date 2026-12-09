@@ -99,8 +99,9 @@ internal class OfflineAudioPack(private val context: Context) {
         }.getOrDefault(emptySet())
     }
 
-    fun buildDeltaPack(entries: List<String>, dest: File) {
+    fun buildDeltaPack(entries: List<String>, dest: File): List<String> {
         require(file.isFile) { "本地没有音频包。" }
+        val written = mutableListOf<String>()
         ZipFile(file).use { existing ->
             ZipOutputStream(dest.outputStream().buffered()).use { out ->
                 out.putNextEntry(ZipEntry("cards-audio-v1"))
@@ -115,9 +116,11 @@ internal class OfflineAudioPack(private val context: Context) {
                     out.putNextEntry(ZipEntry(name))
                     out.write(data)
                     out.closeEntry()
+                    written += name
                 }
             }
         }
+        return written
     }
 
     fun mergeFromZip(source: File): Int {
