@@ -60,27 +60,16 @@ fun TodayStudiedScreen(
     val playback = rememberCardPlayback()
     val hasPack = remember(playback) { playback.hasPack() }
 
+    val spelled = data.cards.filter { c -> (deckIds == null || c.deckId in deckIds) &&
+        c.spellReview?.let { it.reps > 0 && studyDay(it.lastReview) == day } == true }
     val list = if (tab == 0) today.learned else today.reviewed
-    val spellIds = remember(today) {
-        (today.learned + today.reviewed).filter { it.spellPrompt() != null }.map { it.id }
-    }
-    val canSpellFromHere = remember(deckIds, today) {
-        deckIds != null || (today.learned + today.reviewed).map { it.deckId }.distinct().size <= 1
-    }
 
     ScreenScaffold(
         title = title,
         subtitle = "今日新学 ${today.learned.size} 张 · 今日复习 ${today.reviewed.size} 张",
         onBack = nav::back,
-        actions = {
-            if (canSpellFromHere && spellIds.isNotEmpty()) {
-                TextAction("拼写自测") {
-                    playback.stop()
-                    nav.go(Route.SpellQuiz(spellIds, "$title · 拼写自测"))
-                }
-            }
-        },
     ) {
+        if (spelled.isNotEmpty()) TextMMD(text = "今日默写 ${spelled.size} 个词 · 待巩固 ${spelled.count { it.spellReview?.relearning == true }} 个", fontSize = 15.sp, modifier = Modifier.padding(horizontal = ScreenPadding))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -210,6 +199,10 @@ fun CardDetailDialog(
             TextMMD(text = richText(card.back), fontSize = 17.sp, lineHeight = 24.sp)
         }
         Spacer(Modifier.height(18.dp))
+        card.spellReview?.let { r ->
+            TextMMD(text = "默写：${if (r.reps == 0) "已解锁，尚未考核" else "${r.reps} 次考核 · ${if (r.relearning) "待巩固" else "已安排复习"}"}", fontSize = 15.sp)
+            Spacer(Modifier.height(10.dp))
+        }
         PrimaryButton("关闭", onDismiss)
     }
 }

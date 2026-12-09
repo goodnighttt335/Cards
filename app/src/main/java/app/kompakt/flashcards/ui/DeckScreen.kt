@@ -43,6 +43,7 @@ import app.kompakt.flashcards.core.newCardsStudiedOn
 import app.kompakt.flashcards.core.remainingNewCards
 import app.kompakt.flashcards.core.sessionNewLimit
 import app.kompakt.flashcards.core.studyDay
+import app.kompakt.flashcards.core.studyTasks
 import app.kompakt.flashcards.core.spellPrompt
 import app.kompakt.flashcards.core.todayStudied
 import app.kompakt.flashcards.core.deck
@@ -111,6 +112,12 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                     if (customLimit != null) "恢复全局目标（${if (settings.dailyNewLimit == 0) "不设目标" else "${settings.dailyNewLimit} 张"}）" to {
                         settingsStore.update { it.withDeckDailyNewLimit(deckId, null) }
                     } else null,
+                    (if (deck.spellEnabled) "学习中默写：已开启" else "学习中默写：已关闭") to {
+                        store.update { lib -> lib.copy(decks = lib.decks.map { d -> if (d.id == deckId) d.copy(spellEnabled = !d.spellEnabled, spellChangedAt = System.currentTimeMillis()) else d }) }
+                    },
+                    "自由拼写练习" to {
+                        nav.go(Route.SpellQuiz(cards.filter { it.spellPrompt() != null }.map { it.id }, "${deck.name} · 自由拼写"))
+                    },
                     "重命名牌组" to { dialog = DeckDialog.RENAME },
                     "移动牌组" to { nav.go(Route.MoveItem(deckIds = setOf(deckId))) },
                     "重置进度" to { dialog = DeckDialog.RESET },
@@ -152,7 +159,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                     if (settings.menuStudy) {
                         // Study follows the All / Due / New / Starred choice too.
                         val eligible = data.counts(setOf(deckId), settings.practiceFilters, now)
-                        val n = studyCount(eligible, sessionNewLimit)
+                        val n = data.studyTasks(setOf(deckId), now, sessionNewLimit, filters = settings.practiceFilters).size
                         val goalReached = deckLimit > 0 && newRemaining == 0
                         PrimaryButton(
                             text = when {
@@ -213,23 +220,13 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                                 if (settings.menuPractice) {
                                     data.practiceCards(setOf(deckId), f, now).size
                                 } else {
-                                    studyCount(data.counts(setOf(deckId), f, now), sessionNewLimit)
+                                    data.studyTasks(setOf(deckId), now, sessionNewLimit, filters = f).size
                                 }
                             },
                             onChange = { f -> settingsStore.update { it.copy(practiceFilters = f) } },
                         )
                     }
 
-                    val todaySpellIds = remember(today) {
-                        (today.learned + today.reviewed).filter { it.spellPrompt() != null }.map { it.id }
-                    }
-                    if (todaySpellIds.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        SecondaryButton(
-                            text = "拼写自测 · ${todaySpellIds.size}",
-                            onClick = { nav.go(Route.SpellQuiz(todaySpellIds, "${deck.name} · 拼写自测")) },
-                        )
-                    }
 
                 }
 

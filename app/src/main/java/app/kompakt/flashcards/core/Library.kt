@@ -350,12 +350,12 @@ fun LibraryData.setReview(cardId: String, review: ReviewState, day: Long? = null
 }
 
 fun LibraryData.resetDeck(deckId: String): LibraryData =
-    copy(cards = cards.map { if (it.deckId == deckId) it.copy(review = ReviewState.NEW) else it })
+    copy(cards = cards.map { if (it.deckId == deckId) it.copy(review = ReviewState.NEW, spellReview = null) else it })
 
 /** Resets study progress for every deck inside a folder, including sub-folders. */
 fun LibraryData.resetFolder(folderId: String?): LibraryData {
     val deckIds = decksUnder(folderId).map { it.id }.toSet()
-    return copy(cards = cards.map { if (it.deckId in deckIds) it.copy(review = ReviewState.NEW) else it })
+    return copy(cards = cards.map { if (it.deckId in deckIds) it.copy(review = ReviewState.NEW, spellReview = null) else it })
 }
 
 // ---------------------------------------------------------------- arranging

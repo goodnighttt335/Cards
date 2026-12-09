@@ -1,5 +1,7 @@
 package app.kompakt.flashcards.ui
 
+import app.kompakt.flashcards.core.studyTasks
+
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -208,9 +210,9 @@ fun LibraryScreen(store: LibraryStore, settingsStore: SettingsStore, folderId: S
                 val sessionNewLimit = data.sessionNewLimit(day, deckIds, settings::dailyNewLimitFor)
                 PlayMenu(
                     settings = settings,
-                    studyCount = studyCount(data.counts(deckIds, settings.practiceFilters, now), sessionNewLimit),
+                    studyCount = data.studyTasks(deckIds, now, sessionNewLimit, filters = settings.practiceFilters).size,
                     practiceCount = { f -> data.practiceCards(deckIds, f, now).size },
-                    studyCountFor = { f -> studyCount(data.counts(deckIds, f, now), sessionNewLimit) },
+                    studyCountFor = { f -> data.studyTasks(deckIds, now, sessionNewLimit, filters = f).size },
                     onStudy = { nav.go(Route.Study(deckIds, title, practice = false, filters = settings.practiceFilters)) },
                     onPractice = { f ->
                         val ids = store.data.value.practiceCards(deckIds, f, System.currentTimeMillis()).map { it.id }

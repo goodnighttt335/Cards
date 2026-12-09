@@ -115,7 +115,7 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
             item(key = "spell-input-mode") {
                 Column {
                     TextMMD(
-                        text = "拼写自测方式",
+                        text = "默写输入方式",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = 10.dp, bottom = 8.dp),
@@ -128,8 +128,8 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
             }
             item(key = "spell-kanji-hint") {
                 SwitchRow(
-                    title = "拼写时显示汉字提示",
-                    subtitle = "开启后，日语拼写自测会同时显示汉字。",
+                    title = "拼写时允许汉字提示",
+                    subtitle = "默写时可手动查看汉字，使用后会安排无提示回测。",
                     checked = settings.spellShowKanjiHint,
                 ) { on -> settingsStore.update { it.copy(spellShowKanjiHint = on) } }
             }

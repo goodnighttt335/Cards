@@ -1,5 +1,13 @@
 package app.kompakt.flashcards.ui
 
+import app.kompakt.flashcards.core.StudyKind
+import app.kompakt.flashcards.core.SessionTransition
+import app.kompakt.flashcards.core.applyStudyResult
+import app.kompakt.flashcards.core.insertUnlockedTask
+import app.kompakt.flashcards.core.studyTasks
+import app.kompakt.flashcards.core.spellPrompt
+import app.kompakt.flashcards.core.LearningSession
+import app.kompakt.flashcards.core.StudyTask
 import app.kompakt.flashcards.core.RichText
 import androidx.activity.compose.BackHandler
 import android.app.Activity
@@ -96,6 +104,8 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     val fsrs = remember { Fsrs() }
 
     var queue by remember { mutableStateOf(buildQueue(data, route, settings)) }
+    var session by remember { mutableStateOf(LearningSession(queue)) }
+    var turn by remember { mutableIntStateOf(0) }
     var revealed by remember { mutableStateOf(false) }
     var studied by remember { mutableIntStateOf(0) }
     var editingCardId by remember { mutableStateOf<String?>(null) }
@@ -112,15 +122,21 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
         val step = history.lastOrNull() ?: return
         history = history.dropLast(1)
         if (step.undoReview != null && step.ratedDay != null) {
-            store.update { it.setReview(step.cardId, step.undoReview, step.ratedDay) }
+            store.update { lib ->
+                val restored = if (step.kind == StudyKind.RECOGNITION) lib.setReview(step.cardId, step.undoReview, step.ratedDay) else lib
+                restored.copy(cards = restored.cards.map { c -> if (c.id == step.cardId) c.copy(spellReview = step.undoSpellReview) else c })
+            }
         }
         if (step.counted) studied--
         queue = step.queueBefore
+        step.sessionBefore?.let { session = it }
+        turn++
         revealed = false
     }
 
     // Look the card up in live data so edits made elsewhere show immediately.
-    val current: Card? = queue.firstOrNull()?.let { id -> data.cards.firstOrNull { it.id == id } }
+    val task = queue.firstOrNull()
+    val current: Card? = task?.let { t -> data.cards.firstOrNull { it.id == t.cardId } }
     val context = LocalView.current.context
     val scope = rememberCoroutineScope()
     val playback = remember(context) {
@@ -148,46 +164,50 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
         { playback.play(current, reading) }
     } else null
     LaunchedEffect(current?.id, revealed, settings.autoPlayAudio) {
-        if (revealed && settings.autoPlayAudio && current != null) {
+        if (revealed && settings.autoPlayAudio && current != null && task?.kind == StudyKind.RECOGNITION) {
             if (playback.hasClip(current) || reading != null) {
                 playback.play(current, reading)
             }
         }
     }
     LaunchedEffect(queue, current) {
-        if (queue.isNotEmpty() && current == null) queue = queue.drop(1) // card was deleted
+        if (queue.isNotEmpty() && (current == null || (task?.kind == StudyKind.SPELLING && current.spellPrompt() == null))) {
+            queue = queue.drop(1) // card was deleted
+            session = session.copy(queue = queue, paused = queue.isEmpty())
+        }
     }
 
-    fun rate(card: Card, rating: Rating) {
+    fun complete(card: Card, transition: SessionTransition, outcome: Rating) {
+        val active = queue.firstOrNull() ?: return
         val now = System.currentTimeMillis()
-        val day = studyDay(now)
         val before = if (route.practice) null else store.updateAndGet { library ->
-            val review = library.cards.firstOrNull { it.id == card.id }?.review
-            if (review == null) {
-                library to null
-            } else {
-                library.setReview(card.id, fsrs.next(review, rating, now), day) to review
-            }
+            library.applyStudyResult(active, transition.rating, outcome, now) to library.cards.firstOrNull { it.id == card.id }
         }
-        if (!route.practice && before == null) {
-            queue = buildQueue(store.data.value, route, settingsStore.settings.value)
-            revealed = false
-            return
-        }
-        val repeat = rating == Rating.AGAIN
-        record(
-            Step(
-                cardId = card.id,
-                queueBefore = queue,
-                undoReview = before,
-                ratedDay = day.takeIf { before != null },
-                counted = !repeat,
-            ),
-        )
-        queue = requeueCard(queue.drop(1), card.id, rating)
-        if (!repeat) studied++
+        record(Step(cardId = card.id, queueBefore = queue, sessionBefore = session,
+            undoReview = before?.review, undoSpellReview = before?.spellReview,
+            ratedDay = if (before != null) studyDay(now) else null,
+            kind = active.kind, counted = active !in transition.session.queue && !transition.pending))
+        val after = store.data.value.cards.firstOrNull { it.id == card.id }
+        val nextQueue = if (!route.practice && active.kind == StudyKind.RECOGNITION)
+            insertUnlockedTask(transition.session.queue, card, after, now) else transition.session.queue
+        session = transition.session.copy(queue = nextQueue)
+        queue = nextQueue
+        if (active !in transition.session.queue && !transition.pending) studied++
+        turn++
         revealed = false
     }
+    fun rate(card: Card, rating: Rating) {
+        if (!revealed) return
+        complete(card, session.copy(queue = queue).recognitionRated(rating), rating)
+    }
+    fun leave() {
+        if (!route.practice) {
+            val pending = session.attempts.filter { (t, a) -> t.kind == StudyKind.SPELLING && a.failures > 0 && !a.submitted }
+            store.update { lib -> pending.keys.fold(lib) { acc, t -> acc.applyStudyResult(t, Rating.AGAIN, Rating.AGAIN, System.currentTimeMillis()) } }
+        }
+        nav.back()
+    }
+    BackHandler(enabled = editingCardId == null && !choosingCard) { leave() }
 
     // Editing opens right here, so the study session carries on where it was afterwards.
     val editing = editingCardId
@@ -207,7 +227,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
     // "跳转到卡片": every card in this session's decks, fronts only.
     if (choosingCard) {
         BackHandler { choosingCard = false }
-        val ids = if (!route.practice && settings.dailyNewLimit > 0) queue.distinct() else route.cardIds
+        val ids = if (!route.practice && settings.dailyNewLimit > 0) queue.map { it.cardId }.distinct() else route.cardIds
         val scope = ids?.mapNotNull { id -> data.cards.firstOrNull { it.id == id } }
             ?: data.cards.filter { it.deckId in route.deckIds }
         CardPicker(
@@ -215,7 +235,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
             currentId = current?.id,
             onPick = { id ->
                 if (id != current?.id) record(Step(cardId = id, queueBefore = queue))
-                queue = listOf(id) + queue.filter { it != id }
+                queue = listOf(StudyTask(id)) + queue.filter { it != StudyTask(id) }
                 revealed = false
                 choosingCard = false
             },
@@ -224,13 +244,13 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
         return
     }
 
-    val left = queue.distinct().size
+    val left = queue.size
 
     // Full screen (the default): only the card, with tap zones — left = previous card,
     // middle = show the answer, right = next card. The phone's own bars are hidden too.
     // A double-tap opens full screen this once, whatever the usual view is.
     var forcedFullScreen by remember { mutableStateOf(route.fullScreen) }
-    val fullScreen = (settings.studyFullScreen || forcedFullScreen) && current != null
+    val fullScreen = (settings.studyFullScreen || forcedFullScreen) && current != null && task?.kind == StudyKind.RECOGNITION && !session.paused
     ImmersiveMode(fullScreen)
 
     fun next(card: Card) {
@@ -238,7 +258,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
             revealed -> rate(card, Rating.GOOD) // "记得" in Study, "会了" in Practice
             left > 1 -> {
                 record(Step(cardId = card.id, queueBefore = queue))
-                queue = queue.drop(1) + card.id
+                queue = queue.drop(1) + StudyTask(card.id)
             }
             else -> revealed = true // the last card: nothing to skip to, so show its answer
         }
@@ -253,6 +273,29 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                 if (route.practice) it.copy(seenPracticeTips = true) else it.copy(seenStudyTips = true)
             }
         }
+    }
+
+    if (session.paused) {
+        ImmersiveMode(false)
+        ScreenScaffold(title = route.title, onBack = ::leave) {
+            SessionSummary(session.section, queue.size, { session = session.continueSection() }, ::leave)
+        }
+        return
+    }
+
+    if (task?.kind == StudyKind.SPELLING && current != null) {
+        ScreenScaffold(title = "默写 · 剩余 $left 项", onBack = ::leave) {
+            key(turn, current.id) {
+                SpellExercise(current, settings,
+                    onWrong = { session = session.copy(queue = queue).spellingFailed() },
+                    onCorrected = { complete(current, session.copy(queue = queue).spellingCorrected(), Rating.AGAIN) },
+                    onPass = { hint, easy ->
+                        val transition = session.copy(queue = queue).spellingPassed(hint, easy)
+                        complete(current, transition, transition.rating ?: Rating.GOOD)
+                    })
+            }
+        }
+        return
     }
 
     if (fullScreen && current != null) {
@@ -292,7 +335,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
 
     ScreenScaffold(
         title = if (current != null) "剩余 $left 张" else route.title,
-        onBack = nav::back,
+        onBack = ::leave,
         backIcon = R.drawable.ic_close,
         actions = {
             if (current != null) {
@@ -317,8 +360,9 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                     queue = buildQueue(store.data.value, route, settingsStore.settings.value)
                     studied = 0
                     history = emptyList()
+                    session = LearningSession(queue)
                 },
-                onDone = nav::back,
+                onDone = ::leave,
             )
             return@ScreenScaffold
         }
@@ -356,7 +400,7 @@ fun StudyScreen(store: LibraryStore, settingsStore: SettingsStore, route: Route.
                         modifier = Modifier.weight(1f),
                         onClick = {
                             record(Step(cardId = current.id, queueBefore = queue))
-                            queue = queue.drop(1) + current.id
+                            queue = queue.drop(1) + StudyTask(current.id)
                         },
                     )
                 }
@@ -551,7 +595,10 @@ private fun TipLine(zone: String, action: String) {
 /** One step forward in a session, kept so it can be undone. */
 private data class Step(
     val cardId: String,
-    val queueBefore: List<String>,
+    val queueBefore: List<StudyTask>,
+    val kind: StudyKind = StudyKind.RECOGNITION,
+    val undoSpellReview: ReviewState? = null,
+    val sessionBefore: LearningSession? = null,
     /** The card's schedule before it was rated (null when nothing was saved). */
     val undoReview: ReviewState? = null,
     val ratedDay: Long? = null,
@@ -559,17 +606,17 @@ private data class Step(
     val counted: Boolean = false,
 )
 
-private fun buildQueue(data: LibraryData, route: Route.Study, settings: AppSettings): List<String> {
+private fun buildQueue(data: LibraryData, route: Route.Study, settings: AppSettings): List<StudyTask> {
     val now = System.currentTimeMillis()
     val ids = when {
         route.cardIds != null -> route.cardIds.filter { id -> data.cards.any { it.id == id } }
         route.practice -> data.cards.filter { it.deckId in route.deckIds }.map { it.id }
-        else -> return data.studyQueue(
+        else -> return data.studyTasks(
             route.deckIds, now, data.sessionNewLimit(studyDay(now), route.deckIds, settings::dailyNewLimitFor),
             settings.shuffle, filters = route.filters,
-        ).map { it.id }
+        )
     }
-    return if (settings.shuffle) ids.shuffled() else ids
+    return (if (settings.shuffle) ids.shuffled() else ids).map { StudyTask(it) }
 }
 
 /** Card text sizes for Small / Medium / Large (Settings). */
