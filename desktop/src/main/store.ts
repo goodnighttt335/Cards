@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { emptyLibrary, type LibraryData } from '../shared/types'
 import { defaultSyncMeta, type SyncMeta } from '../shared/syncTypes'
+import { defaultSettings, type AppSettings } from '../shared/settings'
 
 export class JsonFile<T> {
   constructor(
@@ -44,6 +45,7 @@ export interface KeyValueFile<T> {
 export interface Stores {
   library: KeyValueFile<LibraryData>
   meta: KeyValueFile<SyncMeta>
+  settings: KeyValueFile<AppSettings>
 }
 
 /** Created after app.whenReady() so Electron's userData path is safe to use. */
@@ -52,5 +54,6 @@ export function createStores(): Stores {
   return {
     library: new JsonFile(path.join(dir, 'library.json'), emptyLibrary),
     meta: new JsonFile(path.join(dir, 'sync.json'), defaultSyncMeta),
+    settings: new JsonFile(path.join(dir, 'settings.json'), defaultSettings),
   }
 }
