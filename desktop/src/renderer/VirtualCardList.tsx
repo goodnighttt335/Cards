@@ -36,6 +36,7 @@ export function VirtualCardList<T>({ items, itemKey, children }: VirtualCardList
               key={itemKey(item)}
               data-index={virtualRow.index}
               ref={rowVirtualizer.measureElement}
+              className="virtual-card-row"
               style={{
                 position: 'absolute',
                 top: 0,

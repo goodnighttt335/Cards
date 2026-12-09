@@ -7,16 +7,16 @@ export function SpeakButton({ card, className = '' }: { card: Card; className?: 
   const [error, setError] = useState('')
 
   useEffect(() => {
-    const onError = (event: Event) => setError((event as CustomEvent<string>).detail)
-    window.addEventListener('cards-speech-error', onError)
-    return () => window.removeEventListener('cards-speech-error', onError)
-  }, [])
+    if (!error) return
+    const timer = window.setTimeout(() => setError(''), 4000)
+    return () => window.clearTimeout(timer)
+  }, [error])
 
   async function speak() {
     setError('')
     setPlaying(true)
     try {
-      await playCard(card)
+      await playCard(card, (msg) => setError(msg))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {

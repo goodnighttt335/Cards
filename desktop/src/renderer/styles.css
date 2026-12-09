@@ -156,6 +156,7 @@ main { flex: 1; width: 100%; padding: 24px 26px 60px; }
 .card-speak { margin-left: 12px; }
 .speak-button { position: relative; display: inline-flex; vertical-align: middle; }
 .speak-error { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: 240px; padding: 8px 10px; border: 1px solid var(--danger); border-radius: 6px; background: var(--raised); color: var(--danger); font-size: 12px; text-align: left; box-shadow: var(--shadow); }
+.virtual-card-row:has(.speak-error) { z-index: 30; }
 .card-detail-front, .spell-meaning { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .card-face.back { border-top: 1px solid var(--border); padding-top: 20px; }
 .reveal { padding: 12px; font-size: 15px; }

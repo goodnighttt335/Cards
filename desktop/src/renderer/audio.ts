@@ -16,13 +16,16 @@ export async function getAudioStatus() {
 
 export function stopSpeech(): void {
   playSequence++
-  audio?.pause()
-  if (audio) audio.src = ''
+  if (audio) {
+    audio.onerror = null
+    audio.pause()
+    audio.src = ''
+  }
   audio = null
   if ('speechSynthesis' in window) window.speechSynthesis.cancel()
 }
 
-function speak(text: string, lang: string): void {
+function speak(text: string, lang: string, sequence: number, onError?: (message: string) => void): void {
   if (!('speechSynthesis' in window)) throw new Error('系统不支持语音朗读，请导入离线音频包。')
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.lang = lang
@@ -33,8 +36,8 @@ function speak(text: string, lang: string): void {
     ?? null
   utterance.rate = 0.9
   utterance.onerror = (event) => {
-    if (event.error !== 'canceled' && event.error !== 'interrupted') {
-      window.dispatchEvent(new CustomEvent('cards-speech-error', { detail: `系统语音朗读失败（${event.error}），请检查系统语音或导入离线音频包。` }))
+    if (sequence === playSequence && event.error !== 'canceled' && event.error !== 'interrupted') {
+      onError?.(`系统语音朗读失败（${event.error}），请检查系统语音或导入离线音频包。`)
     }
   }
   window.speechSynthesis.cancel()
@@ -42,7 +45,7 @@ function speak(text: string, lang: string): void {
 }
 
 /** Plays a local recording first, falling back to the OS voice like Android. */
-export async function playCard(card: Card): Promise<'recording' | 'speech'> {
+export async function playCard(card: Card, onError?: (message: string) => void): Promise<'recording' | 'speech'> {
   stopSpeech()
   const sequence = playSequence
   const name = await offlineAudioEntry(card)
@@ -51,12 +54,14 @@ export async function playCard(card: Card): Promise<'recording' | 'speech'> {
   if (clip) {
     const player = new Audio(clip.dataUrl)
     audio = player
-    player.onerror = () => window.dispatchEvent(new CustomEvent('cards-speech-error', { detail: '无法播放本地录音，请检查音频包。' }))
+    player.onerror = () => {
+      if (sequence === playSequence) onError?.('无法播放本地录音，请检查音频包。')
+    }
     await player.play()
     return 'recording'
   }
   const text = speechText(card)
   if (!text) throw new Error('这张卡片没有可朗读的内容。')
-  speak(text, speechLanguage(card))
+  speak(text, speechLanguage(card), sequence, onError)
   return 'speech'
 }
