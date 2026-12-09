@@ -15,6 +15,8 @@ export interface Folder {
 }
 
 export interface Deck {
+  spellEnabled?: boolean
+  spellChangedAt?: number
   id: string
   folderId: string | null
   name: string
@@ -49,6 +51,7 @@ export interface Card {
   front: string
   back: string
   review: ReviewState
+  spellReview?: ReviewState | null
   starred: boolean
 }
 

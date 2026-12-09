@@ -33,6 +33,7 @@ export interface ProgressEntry {
   id: string
   review: ReviewState
   starred: boolean
+  spellReview?: ReviewState | null
 }
 
 export interface ProgressSnapshot {
@@ -56,8 +57,8 @@ export function toProgressSnapshot(library: LibraryData): ProgressSnapshot {
     newCardsStudied: library.newCardsStudied,
     newCardsStudiedByDeck: library.newCardsStudiedByDeck,
     entries: library.cards
-      .filter((c) => !isNew(c.review) || c.starred)
-      .map((c) => ({ id: c.id, review: c.review, starred: c.starred })),
+      .filter((c) => !isNew(c.review) || c.starred || c.spellReview != null)
+      .map((c) => ({ id: c.id, review: c.review, starred: c.starred, spellReview: c.spellReview })),
   }
 }
 
@@ -65,7 +66,7 @@ export function encodeCatalog(catalog: CatalogSnapshot): string {
   return JSON.stringify({
     version: VERSION,
     folders: catalog.folders.map((f) => ({ id: f.id, parent: f.parentId, name: f.name, pos: f.position })),
-    decks: catalog.decks.map((d) => ({ id: d.id, folder: d.folderId, name: d.name, pos: d.position })),
+    decks: catalog.decks.map((d) => ({ id: d.id, folder: d.folderId, name: d.name, pos: d.position, ...(d.spellEnabled ? { spell: true } : {}), ...(d.spellChangedAt ? { spellAt: d.spellChangedAt } : {}) })),
     cards: catalog.cards.map((c) => ({ id: c.id, deck: c.deckId, front: c.front, back: c.back })),
   })
 }
@@ -85,6 +86,8 @@ export function decodeCatalog(text: string): CatalogSnapshot {
     })),
     decks: list('decks').map((d) => ({
       id: str(d.id),
+      spellEnabled: d.spell === true,
+      spellChangedAt: num(d.spellAt),
       folderId: typeof d.folder === 'string' ? d.folder : null,
       name: str(d.name),
       position: num(d.pos),
@@ -117,6 +120,7 @@ export function encodeProgress(progress: ProgressSnapshot): string {
         relearn: r.relearning,
         firstDay: r.firstStudyDay,
         star: e.starred,
+        ...(e.spellReview ? { spellReview: encodeReview(e.spellReview) } : {}),
       }
     }),
   })
@@ -155,6 +159,7 @@ export function decodeProgress(text: string): ProgressSnapshot {
         firstStudyDay: normalizeLong(e.firstDay),
       },
       starred: e.star === true,
+      spellReview: decodeReview(e.spellReview),
     })),
   }
 }
@@ -170,6 +175,7 @@ export function assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnap
       back: c.back,
       review: p?.review ?? { ...NEW_REVIEW },
       starred: p?.starred ?? false,
+      spellReview: p?.spellReview ?? null,
     }
   })
   return {
@@ -180,4 +186,15 @@ export function assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnap
     newCardsStudied: progress.newCardsStudied,
     newCardsStudiedByDeck: progress.newCardsStudiedByDeck,
   }
+}
+
+function encodeReview(r: ReviewState) {
+  return { due: r.due, s: r.stability, d: r.difficulty, reps: r.reps, lapses: r.lapses, last: r.lastReview, relearn: r.relearning, firstDay: r.firstStudyDay }
+}
+function decodeReview(value: unknown): ReviewState | null {
+  if (!value || typeof value !== 'object') return null
+  const r = value as Record<string, unknown>
+  return { due: normalizeLong(r.due), stability: Number(r.s) || 0, difficulty: Number(r.d) || 0,
+    reps: Number(r.reps) || 0, lapses: Number(r.lapses) || 0, lastReview: normalizeLong(r.last),
+    relearning: r.relearn === true, firstStudyDay: normalizeLong(r.firstDay) }
 }

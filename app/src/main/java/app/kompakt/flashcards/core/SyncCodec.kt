@@ -24,6 +24,7 @@ data class ProgressEntry(
     val id: String,
     val review: ReviewState = ReviewState.NEW,
     val starred: Boolean = false,
+    val spellReview: ReviewState? = null,
 )
 
 data class ProgressSnapshot(
@@ -44,8 +45,8 @@ fun LibraryData.toProgressSnapshot(): ProgressSnapshot = ProgressSnapshot(
     newCardsStudied = newCardsStudied,
     newCardsStudiedByDeck = newCardsStudiedByDeck,
     entries = cards
-        .filter { !it.review.isNew || it.starred }
-        .map { ProgressEntry(it.id, it.review, it.starred) },
+        .filter { !it.review.isNew || it.starred || it.spellReview != null }
+        .map { ProgressEntry(it.id, it.review, it.starred, it.spellReview) },
 )
 
 fun mergeCatalog(local: CatalogSnapshot, remote: CatalogSnapshot): CatalogSnapshot {
@@ -53,7 +54,8 @@ fun mergeCatalog(local: CatalogSnapshot, remote: CatalogSnapshot): CatalogSnapsh
     val mergedFolders = local.folders + remote.folders.filter { it.id !in localFolderIds }
 
     val localDeckIds = local.decks.mapTo(HashSet()) { it.id }
-    val mergedDecks = local.decks + remote.decks.filter { it.id !in localDeckIds }
+    val remoteDecks = remote.decks.associateBy { it.id }
+    val mergedDecks = local.decks.map { d -> remoteDecks[d.id]?.let { mergeDeckSettings(d, it) } ?: d } + remote.decks.filter { it.id !in localDeckIds }
 
     val localCardIds = local.cards.mapTo(HashSet()) { it.id }
     val mergedCards = local.cards + remote.cards.filter { it.id !in localCardIds }
@@ -101,21 +103,31 @@ fun mergeProgress(local: ProgressSnapshot, remote: ProgressSnapshot): ProgressSn
     )
 }
 
-private fun mergeProgressEntry(local: ProgressEntry, remote: ProgressEntry): ProgressEntry {
-    val lr = local.review
-    val rr = remote.review
-    val preferRemote = when {
-        lr.isNew && !rr.isNew -> true
-        !lr.isNew && rr.isNew -> false
-        rr.lastReview != lr.lastReview -> rr.lastReview > lr.lastReview
-        rr.reps != lr.reps -> rr.reps > lr.reps
-        rr.lapses != lr.lapses -> rr.lapses > lr.lapses
-        else -> false
+internal fun mergeReviewState(local: ReviewState?, remote: ReviewState?): ReviewState? {
+    if (local == null) return remote
+    if (remote == null) return local
+    return when {
+        local.isNew && !remote.isNew -> remote
+        !local.isNew && remote.isNew -> local
+        remote.lastReview != local.lastReview -> if (remote.lastReview > local.lastReview) remote else local
+        remote.reps != local.reps -> if (remote.reps > local.reps) remote else local
+        remote.lapses != local.lapses -> if (remote.lapses > local.lapses) remote else local
+        else -> local
     }
-    val winnerReview = if (preferRemote) rr else lr
-    val starred = if (lr.lastReview == rr.lastReview) local.starred || remote.starred
-    else if (preferRemote) remote.starred else local.starred
-    return ProgressEntry(id = local.id, review = winnerReview, starred = starred)
+}
+internal fun mergeDeckSettings(local: Deck, remote: Deck): Deck {
+    val enabled = when {
+        remote.spellChangedAt > local.spellChangedAt -> remote.spellEnabled
+        remote.spellChangedAt < local.spellChangedAt -> local.spellEnabled
+        else -> local.spellEnabled || remote.spellEnabled
+    }
+    return local.copy(spellEnabled = enabled, spellChangedAt = maxOf(local.spellChangedAt, remote.spellChangedAt))
+}
+private fun mergeProgressEntry(local: ProgressEntry, remote: ProgressEntry): ProgressEntry {
+    val review = mergeReviewState(local.review, remote.review)!!
+    val star = if (local.review.lastReview == remote.review.lastReview) local.starred || remote.starred
+        else if (review == remote.review) remote.starred else local.starred
+    return local.copy(review = review, starred = star, spellReview = mergeReviewState(local.spellReview, remote.spellReview))
 }
 
 fun assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnapshot): LibraryData {
@@ -129,6 +141,7 @@ fun assembleLibrary(catalog: CatalogSnapshot, progress: ProgressSnapshot): Libra
             back = c.back,
             review = p?.review ?: ReviewState.NEW,
             starred = p?.starred ?: false,
+            spellReview = p?.spellReview,
         )
     }
     return LibraryData(
@@ -148,7 +161,7 @@ object SyncCodec {
         mapOf(
             "version" to VERSION,
             "folders" to catalog.folders.map { mapOf("id" to it.id, "parent" to it.parentId, "name" to it.name, "pos" to it.position) },
-            "decks" to catalog.decks.map { mapOf("id" to it.id, "folder" to it.folderId, "name" to it.name, "pos" to it.position) },
+            "decks" to catalog.decks.map { it.jsonFields() },
             "cards" to catalog.cards.map { mapOf("id" to it.id, "deck" to it.deckId, "front" to it.front, "back" to it.back) },
         ),
     )
@@ -164,7 +177,8 @@ object SyncCodec {
                 Folder(it.str("id")!!, it.str("parent"), it.str("name").orEmpty(), it.long("pos").toInt())
             },
             decks = list("decks").map {
-                Deck(it.str("id")!!, it.str("folder"), it.str("name").orEmpty(), it.long("pos").toInt())
+                Deck(it.str("id")!!, it.str("folder"), it.str("name").orEmpty(), it.long("pos").toInt(),
+                    spellEnabled = it["spell"] == true, spellChangedAt = it.long("spellAt"))
             },
             cards = list("cards").map {
                 CatalogCard(it.str("id")!!, it.str("deck")!!, it.str("front").orEmpty(), it.str("back").orEmpty())
@@ -186,7 +200,7 @@ object SyncCodec {
                     "reps" to r.reps, "lapses" to r.lapses, "last" to r.lastReview,
                     "relearn" to r.relearning, "firstDay" to r.firstStudyDay,
                     "star" to it.starred,
-                )
+                ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap())
             },
         ),
     )
@@ -215,6 +229,7 @@ object SyncCodec {
                         firstStudyDay = it.long("firstDay"),
                     ),
                     starred = it["star"] == true,
+                    spellReview = decodeReviewFields(it["spellReview"]),
                 )
             },
         )

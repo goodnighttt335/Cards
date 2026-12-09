@@ -2,7 +2,7 @@
 // Do not "improve" these rules locally: both devices must pick the same winner.
 
 import type { CatalogSnapshot, ProgressEntry, ProgressSnapshot } from './codec'
-import { isNew, type LibraryData } from './types'
+import { isNew, type Deck, type ReviewState, type LibraryData } from './types'
 
 export function mergeCatalog(local: CatalogSnapshot, remote: CatalogSnapshot): CatalogSnapshot {
   const folderIds = new Set(local.folders.map((f) => f.id))
@@ -10,7 +10,7 @@ export function mergeCatalog(local: CatalogSnapshot, remote: CatalogSnapshot): C
   const cardIds = new Set(local.cards.map((c) => c.id))
   return {
     folders: [...local.folders, ...remote.folders.filter((f) => !folderIds.has(f.id))],
-    decks: [...local.decks, ...remote.decks.filter((d) => !deckIds.has(d.id))],
+    decks: [...local.decks.map((d) => { const r = remote.decks.find((r) => r.id === d.id); return r ? mergeDeckSettings(d, r) : d }), ...remote.decks.filter((d) => !deckIds.has(d.id))],
     cards: [...local.cards, ...remote.cards.filter((c) => !cardIds.has(c.id))],
   }
 }
@@ -32,21 +32,23 @@ export function mergeProgress(local: ProgressSnapshot, remote: ProgressSnapshot)
   return { newStudyDay, newCardsStudied, newCardsStudiedByDeck, entries }
 }
 
+export function mergeReviewState(local?: ReviewState | null, remote?: ReviewState | null): ReviewState | null {
+  if (!local) return remote ?? null
+  if (!remote) return local
+  if (isNew(local) !== isNew(remote)) return isNew(local) ? remote : local
+  if (local.lastReview !== remote.lastReview) return remote.lastReview > local.lastReview ? remote : local
+  if (local.reps !== remote.reps) return remote.reps > local.reps ? remote : local
+  if (local.lapses !== remote.lapses) return remote.lapses > local.lapses ? remote : local
+  return local
+}
+export function mergeDeckSettings(local: Deck, remote: Deck): Deck {
+  const l = local.spellChangedAt ?? 0, r = remote.spellChangedAt ?? 0
+  return { ...local, spellEnabled: l === r ? !!(local.spellEnabled || remote.spellEnabled) : r > l ? !!remote.spellEnabled : !!local.spellEnabled, spellChangedAt: Math.max(l, r) }
+}
 function mergeProgressEntry(local: ProgressEntry, remote: ProgressEntry): ProgressEntry {
-  const lr = local.review
-  const rr = remote.review
-  const preferRemote =
-    (isNew(lr) && !isNew(rr)) ||
-    (!isNew(lr) && isNew(rr)) ||
-    (rr.lastReview !== lr.lastReview && rr.lastReview > lr.lastReview) ||
-    (rr.reps !== lr.reps && rr.reps > lr.reps) ||
-    (rr.lapses !== lr.lapses && rr.lapses > lr.lapses)
-  const base = preferRemote ? remote : local
-  return {
-    id: local.id,
-    review: base.review,
-    starred: lr.lastReview === rr.lastReview ? local.starred || remote.starred : base.starred,
-  }
+  const review = mergeReviewState(local.review, remote.review)!
+  return { id: local.id, review, spellReview: mergeReviewState(local.spellReview, remote.spellReview),
+    starred: local.review.lastReview === remote.review.lastReview ? local.starred || remote.starred : review === remote.review ? remote.starred : local.starred }
 }
 
 function mergeDailyCounts(local: ProgressSnapshot, remote: ProgressSnapshot) {
@@ -71,7 +73,7 @@ function mergeDailyCounts(local: ProgressSnapshot, remote: ProgressSnapshot) {
   return {
     newStudyDay: local.newStudyDay,
     newCardsStudiedByDeck: byDeck,
-    newCardsStudied: Math.max(local.newCardsStudied, remote.newCardsStudied, ...Object.values(byDeck)),
+    newCardsStudied: Math.max(local.newCardsStudied, remote.newCardsStudied, Object.values(byDeck).reduce((sum, n) => sum + n, 0)),
   }
 }
 
@@ -89,17 +91,17 @@ export function mergeLibraries(local: LibraryData, remote: LibraryData): Library
       continue
     }
     const winner = mergeProgressEntry(
-      { id: localCard.id, review: localCard.review, starred: localCard.starred },
-      { id: remoteCard.id, review: remoteCard.review, starred: remoteCard.starred },
+      { id: localCard.id, review: localCard.review, starred: localCard.starred, spellReview: localCard.spellReview },
+      { id: remoteCard.id, review: remoteCard.review, starred: remoteCard.starred, spellReview: remoteCard.spellReview },
     )
     const index = cards.findIndex((c) => c.id === localCard.id)
-    cards[index] = { ...localCard, review: winner.review, starred: winner.starred }
+    cards[index] = { ...localCard, review: winner.review, starred: winner.starred, spellReview: winner.spellReview }
   }
 
   const synced = {
     ...local,
     folders: [...local.folders, ...remote.folders.filter((f) => !folderIds.has(f.id))],
-    decks: [...local.decks, ...remote.decks.filter((d) => !deckIds.has(d.id))],
+    decks: [...local.decks.map((d) => { const r = remote.decks.find((r) => r.id === d.id); return r ? mergeDeckSettings(d, r) : d }), ...remote.decks.filter((d) => !deckIds.has(d.id))],
     cards,
   }
   const { newStudyDay, newCardsStudied, newCardsStudiedByDeck } = mergeDailyCounts(

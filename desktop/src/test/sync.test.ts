@@ -1,3 +1,4 @@
+import { applyStudyResult } from '../shared/learning'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -101,6 +102,31 @@ function libraryWithCards(): LibraryData {
 }
 
 describe('end-to-end WebDAV sync between two devices', () => {
+  it('preserves concurrent recognition and spelling updates through WebDAV and a fresh third device', async () => {
+    files.clear()
+    const base = libraryWithCards()
+    base.decks[0].spellEnabled = true
+    base.cards[0].front = 'cat'; base.cards[0].back = '猫'
+    const now = Date.now()
+    const initial = applyStudyResult(base, { cardId: 'c1', kind: 'recognition' }, Rating.GOOD, Rating.GOOD, now)
+    const phone = makeStores(initial, origin)
+    await runSync(phone)
+    const pc = makeStores(emptyLibrary(), origin)
+    await runSync(pc)
+    phone.library.set(applyStudyResult(phone.library.get(), { cardId: 'c1', kind: 'recognition' }, Rating.GOOD, Rating.GOOD, now + 86400000))
+    pc.library.set(applyStudyResult(pc.library.get(), { cardId: 'c1', kind: 'spelling' }, Rating.AGAIN, Rating.AGAIN, now + 1000))
+    const recognition = phone.library.get().cards[0].review
+    const spelling = pc.library.get().cards[0].spellReview
+    await runSync(pc)
+    await runSync(phone)
+    const fresh = makeStores(emptyLibrary(), origin)
+    await runSync(fresh)
+    expect(fresh.library.get().cards[0].review).toEqual(recognition)
+    expect(fresh.library.get().cards[0].spellReview).toEqual(spelling)
+    expect(fresh.library.get().newCardsStudied).toBe(1) // spelling never consumes another new-word allowance
+    expect(fresh.library.get().decks[0].spellEnabled).toBe(true)
+  })
+
   it('uploads, pulls down, and carries a review back to the first device', async () => {
     files.clear()
     const phone = makeStores(libraryWithCards(), origin)

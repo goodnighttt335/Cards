@@ -179,7 +179,7 @@ object LibraryCodec {
             "newCardsStudied" to data.newCardsStudied,
             "newCardsStudiedByDeck" to data.newCardsStudiedByDeck,
             "folders" to data.folders.map { mapOf("id" to it.id, "parent" to it.parentId, "name" to it.name, "pos" to it.position) },
-            "decks" to data.decks.map { mapOf("id" to it.id, "folder" to it.folderId, "name" to it.name, "pos" to it.position) },
+            "decks" to data.decks.map { it.jsonFields() },
             "cards" to data.cards.map {
                 val r = it.review
                 mapOf(
@@ -189,7 +189,7 @@ object LibraryCodec {
                     "relearn" to r.relearning,
                     "firstDay" to r.firstStudyDay,
                     "star" to it.starred,
-                )
+                ) + (it.spellReview?.let { r -> mapOf("spellReview" to r.jsonFields()) } ?: emptyMap())
             },
         ),
     )
@@ -212,7 +212,8 @@ object LibraryCodec {
                 Folder(it.str("id")!!, it.str("parent"), it.str("name").orEmpty(), it.long("pos").toInt())
             },
             decks = list("decks").map {
-                Deck(it.str("id")!!, it.str("folder"), it.str("name").orEmpty(), it.long("pos").toInt())
+                Deck(it.str("id")!!, it.str("folder"), it.str("name").orEmpty(), it.long("pos").toInt(),
+                    spellEnabled = it["spell"] == true, spellChangedAt = it.long("spellAt"))
             },
             cards = list("cards").map {
                 Card(
@@ -226,8 +227,25 @@ object LibraryCodec {
                         firstStudyDay = it.long("firstDay"),
                     ),
                     starred = it["star"] == true,
+                    spellReview = decodeReviewFields(it["spellReview"]),
                 )
             },
         )
     }
 }
+
+internal fun ReviewState.jsonFields(): Map<String, Any?> = mapOf(
+    "due" to due, "s" to stability, "d" to difficulty, "reps" to reps,
+    "lapses" to lapses, "last" to lastReview, "relearn" to relearning, "firstDay" to firstStudyDay,
+)
+internal fun decodeReviewFields(raw: Any?): ReviewState? {
+    val r = raw as? Map<*, *> ?: return null
+    fun n(k: String) = r[k] as? Number
+    return ReviewState(due = n("due")?.toLong() ?: 0, stability = n("s")?.toDouble() ?: 0.0,
+        difficulty = n("d")?.toDouble() ?: 0.0, reps = n("reps")?.toInt() ?: 0,
+        lapses = n("lapses")?.toInt() ?: 0, lastReview = n("last")?.toLong() ?: 0,
+        relearning = r["relearn"] == true, firstStudyDay = n("firstDay")?.toLong() ?: 0)
+}
+internal fun Deck.jsonFields(): Map<String, Any?> = mapOf("id" to id, "folder" to folderId, "name" to name, "pos" to position) +
+    (if (spellEnabled) mapOf("spell" to true) else emptyMap()) +
+    (if (spellChangedAt != 0L) mapOf("spellAt" to spellChangedAt) else emptyMap())
