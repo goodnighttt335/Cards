@@ -202,19 +202,26 @@ main { flex: 1; width: 100%; padding: 24px 26px 60px; }
 .ratings small { color: var(--muted); font-size: 12px; }
 .empty { padding: 50px 0; text-align: center; color: var(--muted); }
 
-.spell-card { max-width: 620px; margin: 0 auto; text-align: center; }
-.spell-meaning { font-size: 22px; font-weight: 500; white-space: pre-wrap; margin: 24px 0 8px; }
-.spell-input { min-height: 52px; border: 2px solid var(--border); border-radius: 8px; padding: 10px; font-size: 22px; margin: 18px 0; display: flex; align-items: center; justify-content: center; gap: 10px; }
-.spell-input .ok { color: #137333; }
-.spell-input .bad { color: var(--danger); }
-.spell-tiles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 16px 0; }
+.spell-card { max-width: 580px; margin: 16px auto 0; padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); text-align: center; }
+.spell-meaning { font-size: 22px; font-weight: 600; white-space: pre-wrap; margin: 0 0 6px; }
+.spell-sub { margin: 0 0 12px; }
+.spell-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+.spell-tools button { padding: 4px 10px; font-size: 13px; color: var(--muted); }
+.spell-hint { font-size: 16px; font-weight: 600; margin: 8px 0; }
+.spell-feedback { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+.spell-feedback.bad-box { border-color: var(--danger); background: var(--danger-soft); }
+.spell-feedback.ok-box { border-color: #137333; background: rgba(19, 115, 51, .08); }
+.spell-target { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.spell-input { min-height: 52px; border: 1.5px solid var(--border); border-radius: 8px; padding: 8px 12px; margin: 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); }
+.spell-slot-items { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; font-size: 14px; }
+.spell-picked-chip { min-width: 36px; height: 36px; padding: 0 10px; font-size: 18px; font-weight: 600; }
+.spell-tiles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0; }
 .spell-tiles button { min-width: 46px; height: 46px; font-size: 18px; }
-.spell-keyboard { width: 100%; font-size: 20px; text-align: center; }
-.spell-result { margin-top: 16px; }
-.spell-result p { font-size: 16px; font-weight: 500; }
-.ok { color: #137333; }
+.spell-keyboard { width: 100%; font-size: 20px; text-align: center; padding: 10px 12px; margin: 12px 0; }
+.spell-actions { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+.spell-actions button { min-width: 120px; padding: 9px 16px; }
+.ok { color: #137333; font-weight: 600; }
 .bad { color: var(--danger); }
-.spell-result .row { justify-content: center; }
 
 .modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
 .modal { background: var(--raised); border: 1px solid var(--border); border-radius: 12px; width: min(520px, 100%); max-height: 88vh; overflow: auto; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }

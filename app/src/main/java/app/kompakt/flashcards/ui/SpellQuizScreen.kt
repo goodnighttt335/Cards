@@ -1,15 +1,20 @@
 package app.kompakt.flashcards.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kompakt.flashcards.core.*
@@ -116,37 +121,163 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
             if (!correction) wrong() else error = "还没有拼对，请对照正确答案再试一次。"
         } else if (correction) finish() else correct = true
     }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(ScreenPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        TextMMD(prompt.meaning, fontSize = 20.sp)
-        TextMMD(if (prompt.isJapanese) "写出假名读音" else "拼出英文单词", fontSize = 16.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton("朗读提示", {
-                if (!correction) hint = true
-                playback.play(card, card.japaneseReading())
-            }, compact = true, modifier = Modifier.weight(1f))
-            if (settings.spellShowKanjiHint && prompt.kanjiHint != null) SecondaryButton("汉字提示", { hint = true; showHint = true }, compact = true, modifier = Modifier.weight(1f))
-        }
-        if (showHint) TextMMD("提示：${prompt.kanjiHint}", fontSize = 18.sp)
-        if (correction) TextMMD("正确拼写：${prompt.target}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        if (useTiles) {
-            TextMMD(answer.ifEmpty { "…" }, fontSize = 24.sp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                tiles.forEachIndexed { i, tile ->
-                    OutlinedButtonMMD(onClick = { picked = picked + i }, enabled = !correct && !finished && i !in picked,
-                        border = inkBorder(), contentPadding = PaddingValues(12.dp)) { TextMMD(tile, fontSize = 20.sp) }
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = ScreenPadding, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            TextMMD(prompt.meaning, fontSize = 20.sp, lineHeight = 27.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+            TextMMD(if (prompt.isJapanese) "写出假名读音" else "拼出英文单词", fontSize = 13.sp, color = MutedText)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SmallChip(label = "朗读", selected = false) {
+                    if (!correction) hint = true
+                    playback.play(card, card.japaneseReading())
+                }
+                if (settings.spellShowKanjiHint && prompt.kanjiHint != null) {
+                    SmallChip(label = "汉字提示", selected = showHint) {
+                        hint = true
+                        showHint = true
+                    }
+                }
+                SmallChip(label = if (useTiles) "键盘" else "拼块", selected = false) {
+                    if (!correct && !finished) {
+                        useTiles = !useTiles
+                        reset()
+                    }
                 }
             }
-            SecondaryButton("退格", { picked = picked.dropLast(1) }, enabled = picked.isNotEmpty() && !correct, compact = true)
-        } else TextFieldMMD(value = typed, onValueChange = { if (!correct) typed = it }, singleLine = true,
-            placeholder = { TextMMD("输入拼写…") },
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { check() }), modifier = Modifier.fillMaxWidth())
-        if (error.isNotEmpty()) TextMMD(error, fontSize = 16.sp)
-        if (correct) TextMMD(if (hint) "提示后拼对，稍后还会无提示回测。" else "拼写正确", fontSize = 18.sp)
-        PrimaryButton(if (correction) "确认纠错" else if (correct) "继续（记得）" else "检查", ::check, enabled = answer.isNotBlank() && !finished)
-        if (correct && !hint) SecondaryButton("很熟", { finish(true) }, enabled = !finished)
-        if (!correct && !correction) SecondaryButton("不会，看答案", ::wrong, enabled = !finished)
-        SecondaryButton(if (useTiles) "改用键盘" else "改用拼块", { useTiles = !useTiles; reset() }, enabled = !correct && !finished, compact = true)
+            if (showHint && prompt.kanjiHint != null) {
+                TextMMD("提示：${prompt.kanjiHint}", fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            }
+            if (correction || correct) {
+                val boxShape = RoundedCornerShape(10.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.5.dp, MaterialTheme.colorScheme.onSurface, boxShape)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (correction) {
+                        TextMMD("正确拼写：${prompt.target}", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        if (error.isNotEmpty()) TextMMD(error, fontSize = 13.sp, color = MutedText, textAlign = TextAlign.Center)
+                    } else {
+                        TextMMD(
+                            text = if (hint) "✓ 提示后拼对（稍后无提示回测）" else "✓ 拼写正确",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            if (useTiles) {
+                val slotShape = RoundedCornerShape(8.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .border(1.5.dp, MaterialTheme.colorScheme.onSurface, slotShape)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (picked.isEmpty()) {
+                            TextMMD("点击下方拼块", fontSize = 14.sp, color = MutedText)
+                        } else {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                picked.forEachIndexed { pos, tileIdx ->
+                                    Box(
+                                        modifier = Modifier
+                                            .border(1.5.dp, MaterialTheme.colorScheme.onSurface, slotShape)
+                                            .clickable(enabled = !correct && !finished) {
+                                                picked = picked.toMutableList().also { it.removeAt(pos) }
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    ) {
+                                        TextMMD(tiles.getOrElse(tileIdx) { "" }, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (picked.isNotEmpty() && !correct && !finished) {
+                        TextMMD(
+                            text = "⌫",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clickable { picked = picked.dropLast(1) }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tiles.forEachIndexed { i, tile ->
+                        val used = i in picked
+                        OutlinedButtonMMD(
+                            onClick = { picked = picked + i },
+                            enabled = !correct && !finished && !used,
+                            border = inkBorder(),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.widthIn(min = 48.dp),
+                        ) {
+                            TextMMD(if (used) "·" else tile, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            } else {
+                TextFieldMMD(
+                    value = typed,
+                    onValueChange = { if (!correct) typed = it },
+                    singleLine = true,
+                    placeholder = { TextMMD("输入拼写…") },
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { check() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (!correction && error.isNotEmpty()) {
+                    TextMMD(error, fontSize = 14.sp, color = MutedText, textAlign = TextAlign.Center)
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ScreenPadding, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            when {
+                correction -> PrimaryButton(
+                    text = "确认纠错",
+                    onClick = ::check,
+                    enabled = answer.isNotBlank() && !finished,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                correct && !hint -> {
+                    SecondaryButton("很熟", { finish(true) }, enabled = !finished, compact = true, modifier = Modifier.weight(1f))
+                    PrimaryButton("下一题（记得）", ::check, enabled = !finished, modifier = Modifier.weight(1f))
+                }
+                correct -> PrimaryButton("下一题", ::check, enabled = !finished, modifier = Modifier.fillMaxWidth())
+                else -> {
+                    SecondaryButton("不会，看答案", ::wrong, enabled = !finished, compact = true, modifier = Modifier.weight(1f))
+                    PrimaryButton("检查", ::check, enabled = answer.isNotBlank() && !finished, modifier = Modifier.weight(1f))
+                }
+            }
+        }
     }
 }

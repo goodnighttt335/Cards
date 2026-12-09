@@ -23,9 +23,11 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
+
   function reset() { setTyped(''); setTiles(buildSpellTiles(prompt.target, [])) }
   function wrong() {
-    onWrong(); setCorrection(true); setCorrect(false); reset(); setError('请照着正确答案重新拼写，之后会隔开其他词回测。')
+    onWrong(); setCorrection(true); setCorrect(false); reset()
+    setError('请照着正确答案重新拼写，之后会隔开其他词回测。')
   }
   async function finish(easy = false) {
     if (lock.current) return
@@ -42,28 +44,105 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
     } else if (correction) { void finish() }
     else setCorrect(true)
   }
-  return <div className="spell-card">
-    <div className="spell-meaning"><RichText text={prompt.meaning} /></div>
-    <p>{prompt.isJapanese ? '写出假名读音' : '拼出英文单词'}</p>
-    <div className="row">
-      <button disabled={busy} onClick={() => { if (!correction) setHint(true); void playCard(card).catch((e) => setError(String(e))) }}>朗读提示</button>
-      {settings.spellShowKanjiHint && prompt.kanjiHint && <button disabled={busy} onClick={() => { setHint(true); setShowHint(true) }}>汉字提示</button>}
-      <button disabled={busy || correct} onClick={() => { setMode(mode === 'tiles' ? 'keyboard' : 'tiles'); reset() }}>{mode === 'tiles' ? '改用键盘' : '改用拼块'}</button>
+
+  return (
+    <div className="spell-card">
+      <div className="spell-meaning"><RichText text={prompt.meaning} /></div>
+      <p className="muted spell-sub">{prompt.isJapanese ? '写出假名读音' : '拼出英文单词'}</p>
+
+      <div className="spell-tools">
+        <button disabled={busy} onClick={() => { if (!correction) setHint(true); void playCard(card).catch((e) => setError(String(e))) }}>朗读</button>
+        {settings.spellShowKanjiHint && prompt.kanjiHint && (
+          <button className={showHint ? 'active' : ''} disabled={busy} onClick={() => { setHint(true); setShowHint(true) }}>汉字提示</button>
+        )}
+        <button disabled={busy || correct} onClick={() => { setMode(mode === 'tiles' ? 'keyboard' : 'tiles'); reset() }}>
+          {mode === 'tiles' ? '改用键盘' : '改用拼块'}
+        </button>
+      </div>
+
+      {showHint && prompt.kanjiHint && <p className="spell-hint">提示：<RichText text={prompt.kanjiHint} /></p>}
+
+      {(correction || correct) && (
+        <div className={`spell-feedback ${correction ? 'bad-box' : 'ok-box'}`} role="status">
+          {correction ? (
+            <>
+              <div className="spell-target">正确拼写：{prompt.target}</div>
+              {error && <div className="muted">{error}</div>}
+            </>
+          ) : (
+            <div className="ok">{hint ? '✓ 提示后拼对（稍后无提示回测）' : '✓ 拼写正确'}</div>
+          )}
+        </div>
+      )}
+
+      {mode === 'keyboard' ? (
+        <>
+          <input
+            className="spell-keyboard"
+            autoFocus
+            disabled={correct || busy}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); check() } }}
+            placeholder="输入拼写（回车检查）…"
+          />
+          {!correction && error && <p className="error" role="status">{error}</p>}
+        </>
+      ) : (
+        <>
+          <div className="spell-input">
+            <div className="spell-slot-items">
+              {!typed ? <span className="muted">点击下方拼块</span> : [...typed].map((ch, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  className="spell-picked-chip"
+                  disabled={correct || busy}
+                  onClick={() => {
+                    const chars = [...typed]
+                    const [removed] = chars.splice(idx, 1)
+                    setTyped(chars.join(''))
+                    setTiles([...tiles, removed])
+                  }}
+                >
+                  {ch}
+                </button>
+              ))}
+            </div>
+            {typed && !correct && (
+              <button
+                type="button"
+                className="icon-btn"
+                title="退格"
+                disabled={busy}
+                onClick={() => {
+                  const chars = [...typed]
+                  const last = chars.pop()!
+                  setTyped(chars.join(''))
+                  setTiles([...tiles, last])
+                }}
+              >
+                ⌫
+              </button>
+            )}
+          </div>
+          <div className="spell-tiles">
+            {tiles.map((tile, i) => (
+              <button key={i} disabled={correct || busy} onClick={() => { setTyped(typed + tile); setTiles(tiles.filter((_, at) => at !== i)) }}>
+                {tile}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div className="spell-actions">
+        {!correct && !correction && <button disabled={busy} onClick={wrong}>不会，看答案</button>}
+        {correct && !hint && <button disabled={busy} onClick={() => void finish(true)}>很熟</button>}
+        <button className="active" disabled={busy || (!typed && !correct)} onClick={check}>
+          {correction ? '确认纠错' : correct ? (hint ? '下一题' : '下一题（记得）') : '检查'}
+        </button>
+      </div>
     </div>
-    {showHint && <p>提示：<RichText text={prompt.kanjiHint!} /></p>}
-    {correction && <p><strong>正确拼写：{prompt.target}</strong></p>}
-    {mode === 'keyboard' ? <input className="spell-keyboard" autoFocus disabled={correct || busy} value={typed}
-      onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); check() } }} placeholder="输入拼写…" /> : <>
-      <p className="spell-input">{typed || '…'}</p>
-      <div className="spell-tiles">{tiles.map((tile, i) => <button key={i} disabled={correct || busy} onClick={() => { setTyped(typed + tile); setTiles(tiles.filter((_, at) => at !== i)) }}>{tile}</button>)}</div>
-      <button disabled={!typed || correct || busy} onClick={() => { const chars = [...typed]; const last = chars.pop()!; setTyped(chars.join('')); setTiles([...tiles, last]) }}>退格</button>
-    </>}
-    {error && <p role="status">{error}</p>}
-    {correct && <p>{hint ? '提示后拼对，稍后还会无提示回测。' : '拼写正确'}</p>}
-    <div className="row">
-      <button disabled={busy || (!typed && !correct)} onClick={check}>{correction ? '确认纠错' : correct ? '继续（记得）' : '检查'}</button>
-      {correct && !hint && <button disabled={busy} onClick={() => void finish(true)}>很熟</button>}
-      {!correct && !correction && <button disabled={busy} onClick={wrong}>不会，看答案</button>}
-    </div>
-  </div>
+  )
 }
