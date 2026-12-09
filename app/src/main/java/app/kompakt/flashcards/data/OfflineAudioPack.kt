@@ -84,6 +84,59 @@ internal class OfflineAudioPack(private val context: Context) {
 
     fun hasPack(): Boolean = file.isFile
 
+    fun listEntries(): Set<String> {
+        if (!file.isFile) return emptySet()
+        return runCatching {
+            ZipFile(file).use { zip ->
+                val result = HashSet<String>()
+                for (entry in zip.entries()) {
+                    if (wordEntry.matches(entry.name) && entry.size in 1..MAX_CLIP_BYTES) {
+                        result += entry.name
+                    }
+                }
+                result
+            }
+        }.getOrDefault(emptySet())
+    }
+
+    fun buildDeltaPack(entries: List<String>, dest: File) {
+        require(file.isFile) { "本地没有音频包。" }
+        ZipFile(file).use { existing ->
+            ZipOutputStream(dest.outputStream().buffered()).use { out ->
+                out.putNextEntry(ZipEntry("cards-audio-v1"))
+                out.write('1'.code)
+                out.closeEntry()
+                for (name in entries) {
+                    if (!wordEntry.matches(name)) continue
+                    val entry = existing.getEntry(name) ?: continue
+                    if (entry.size !in 1..MAX_CLIP_BYTES) continue
+                    out.putNextEntry(ZipEntry(name))
+                    existing.getInputStream(entry).use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+
+    fun mergeFromZip(source: File): Int {
+        require(source.length() <= MAX_PACK_BYTES) { "音频包超过 512 MB。" }
+        val existingNames = listEntries()
+        return ZipFile(source).use { incoming ->
+            writePack { out, written ->
+                var added = 0
+                for (entry in incoming.entries()) {
+                    if (!wordEntry.matches(entry.name) || entry.name in existingNames) continue
+                    if (entry.size !in 1..MAX_CLIP_BYTES || !written.add(entry.name)) continue
+                    out.putNextEntry(ZipEntry(entry.name))
+                    incoming.getInputStream(entry).use { it.copyTo(out) }
+                    out.closeEntry()
+                    added++
+                }
+                added
+            }
+        }
+    }
+
     fun hasClip(name: String): Boolean {
         if (!file.isFile) return false
         return runCatching {
@@ -122,7 +175,7 @@ internal class OfflineAudioPack(private val context: Context) {
     }
 
     private companion object {
-        const val MAX_PACK_BYTES = 128L * 1024 * 1024
+        const val MAX_PACK_BYTES = 512L * 1024 * 1024
         const val MAX_CLIP_BYTES = 1024L * 1024
         val wordEntry = Regex("words/[0-9a-f]{64}\\.mp3")
     }

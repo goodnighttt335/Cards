@@ -71,4 +71,21 @@ class SyncCodecTest {
         assertEquals(mapOf("d1" to 1, "d2" to 1), assembled.newCardsStudiedByDeck)
         assertEquals(2, assembled.newCardsStudied)
     }
+
+    @Test
+    fun audioManifestRoundTrip() {
+        val manifest = AudioManifest(
+            packs = listOf(
+                AudioPackEntry(
+                    file = "pack-123-abcd.zip",
+                    size = 1024L,
+                    entries = listOf("words/${"a".repeat(64)}.mp3", "words/${"b".repeat(64)}.mp3"),
+                ),
+            ),
+        )
+        val decoded = AudioManifestCodec.decode(
+            SyncCodec.gunzip(SyncCodec.gzip(AudioManifestCodec.encode(manifest))),
+        )
+        assertEquals(manifest, decoded)
+    }
 }

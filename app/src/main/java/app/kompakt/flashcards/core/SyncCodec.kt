@@ -235,3 +235,39 @@ object SyncCodec {
     fun gunzip(bytes: ByteArray): String =
         GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
 }
+
+data class AudioPackEntry(
+    val file: String,
+    val size: Long,
+    val entries: List<String>,
+)
+
+data class AudioManifest(
+    val version: Int = 1,
+    val packs: List<AudioPackEntry> = emptyList(),
+)
+
+object AudioManifestCodec {
+    private const val VERSION = 1
+
+    fun encode(manifest: AudioManifest): String = Json.stringify(
+        mapOf(
+            "version" to VERSION,
+            "packs" to manifest.packs.map { p ->
+                mapOf("file" to p.file, "size" to p.size, "entries" to p.entries)
+            },
+        ),
+    )
+
+    @Suppress("UNCHECKED_CAST")
+    fun decode(text: String): AudioManifest {
+        val root = Json.parse(text) as Map<String, Any?>
+        val packs = (root["packs"] as? List<Map<String, Any?>>).orEmpty().mapNotNull { p ->
+            val file = p["file"] as? String ?: return@mapNotNull null
+            val size = (p["size"] as? Number)?.toLong() ?: 0L
+            val entries = (p["entries"] as? List<Any?>).orEmpty().mapNotNull { it as? String }
+            AudioPackEntry(file = file, size = size, entries = entries)
+        }
+        return AudioManifest(version = VERSION, packs = packs)
+    }
+}

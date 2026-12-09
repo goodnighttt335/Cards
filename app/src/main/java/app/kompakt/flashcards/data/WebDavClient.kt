@@ -139,7 +139,7 @@ internal object WebDavClient {
         bytes: ByteArray,
         contentType: String = "application/gzip",
     ): String? {
-        ensureFolder(config)
+        ensureParentFolder(config, fileName)
         val conn = open(config, fileUrl(config, fileName), "PUT", contentType)
         try {
             conn.doOutput = true
@@ -158,7 +158,7 @@ internal object WebDavClient {
     }
 
     fun uploadFile(config: WebDavConfig, fileName: String, source: File) {
-        ensureFolder(config)
+        ensureParentFolder(config, fileName)
         val conn = open(config, fileUrl(config, fileName), "PUT", "application/zip")
         try {
             conn.doOutput = true
@@ -200,9 +200,15 @@ internal object WebDavClient {
         }
     }
 
-    fun ensureFolder(config: WebDavConfig) {
+    private fun ensureParentFolder(config: WebDavConfig, fileName: String) {
+        val parts = fileName.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+        val sub = if (parts.size > 1) parts.dropLast(1).joinToString("/") else ""
+        ensureFolder(config, sub)
+    }
+
+    fun ensureFolder(config: WebDavConfig, subPath: String = "") {
         val base = normalizedServer(config.serverUrl)
-        val segments = config.remoteFolder.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+        val segments = (config.remoteFolder.split('/') + subPath.split('/')).map { it.trim() }.filter { it.isNotEmpty() }
         var current = base
         for (segment in segments) {
             current = "$current$segment/"

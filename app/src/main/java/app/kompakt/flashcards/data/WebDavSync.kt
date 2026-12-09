@@ -1,6 +1,9 @@
 package app.kompakt.flashcards.data
 
 import android.content.Context
+import app.kompakt.flashcards.core.AudioManifest
+import app.kompakt.flashcards.core.AudioManifestCodec
+import app.kompakt.flashcards.core.AudioPackEntry
 import app.kompakt.flashcards.core.CatalogSnapshot
 import app.kompakt.flashcards.core.LibraryCodec
 import app.kompakt.flashcards.core.ProgressSnapshot
@@ -16,11 +19,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.Locale
-import java.util.zip.ZipFile
 
 data class WebDavStatus(
     val config: WebDavConfig = WebDavConfig(),
@@ -206,49 +207,102 @@ class WebDavSyncStore(context: Context) {
         runCatching {
             val cfg = _status.value.config
             require(cfg.isConfigured) { "请先配置 WebDAV 账号与密码。" }
-            val audioFile = File(context.filesDir, AUDIO_FILE)
             WebDavClient.ensureFolder(cfg)
-            val remoteSize = WebDavClient.headSize(cfg, AUDIO_FILE)
-            when {
-                remoteSize == null && !audioFile.exists() ->
-                    "本地和远端都没有离线音频包。"
-                remoteSize == null && audioFile.exists() -> {
-                    WebDavClient.uploadFile(cfg, AUDIO_FILE, audioFile)
-                    "已上传离线音频包（${formatMb(audioFile.length())}）。"
-                }
-                remoteSize != null && !audioFile.exists() -> {
-                    downloadAndInstallAudio(cfg, context, audioFile)
-                }
-                remoteSize != null && audioFile.exists() -> {
-                    val localSize = audioFile.length()
-                    if (remoteSize == localSize) {
-                        "离线音频包大小一致（${formatMb(localSize)}），无需重传。"
-                    } else if (localSize > remoteSize) {
-                        WebDavClient.uploadFile(cfg, AUDIO_FILE, audioFile)
-                        "已用本地音频包更新远端（${formatMb(localSize)}）。"
-                    } else {
-                        downloadAndInstallAudio(cfg, context, audioFile)
+            val pack = OfflineAudioPack(context)
+
+            var bytesTransferred = 0L
+            var downloadedClips = 0
+            var uploadedClips = 0
+
+            val manifestPair = WebDavClient.getBytes(cfg, AUDIO_MANIFEST_FILE)
+            val packs = mutableListOf<AudioPackEntry>()
+            var manifestDirty = false
+
+            if (manifestPair != null) {
+                bytesTransferred += manifestPair.first.size
+                packs += AudioManifestCodec.decode(SyncCodec.gunzip(manifestPair.first)).packs
+            } else {
+                // Migrate legacy single word-audio.zip if present.
+                val legacyMeta = WebDavClient.headMeta(cfg, AUDIO_FILE)
+                if (legacyMeta != null) {
+                    val temp = File.createTempFile("webdav-legacy-audio-", ".zip", context.cacheDir)
+                    try {
+                        if (WebDavClient.downloadToFile(cfg, AUDIO_FILE, temp)) {
+                            bytesTransferred += temp.length()
+                            downloadedClips += pack.mergeFromZip(temp)
+                        }
+                    } finally {
+                        temp.delete()
                     }
                 }
-                else -> "离线音频无需同步。"
+            }
+
+            var localEntries = pack.listEntries()
+            val remoteEntries = HashSet<String>()
+            for (p in packs) remoteEntries += p.entries
+
+            // 1. Download only delta packs that contain entries missing locally.
+            val packsToFetch = packs.filter { p -> p.entries.any { it !in localEntries } }
+            for (p in packsToFetch) {
+                val temp = File.createTempFile("webdav-delta-", ".zip", context.cacheDir)
+                try {
+                    if (WebDavClient.downloadToFile(cfg, "$AUDIO_PACKS_DIR/${p.file}", temp)) {
+                        bytesTransferred += temp.length()
+                        downloadedClips += pack.mergeFromZip(temp)
+                    }
+                } finally {
+                    temp.delete()
+                }
+            }
+            if (packsToFetch.isNotEmpty()) {
+                localEntries = pack.listEntries()
+            }
+
+            // 2. Upload only entries present locally that are not yet in any remote pack.
+            val missingOnRemote = localEntries.filter { it !in remoteEntries }.sorted()
+            if (missingOnRemote.isNotEmpty()) {
+                val deltaFile = File.createTempFile("webdav-upload-", ".zip", context.cacheDir)
+                try {
+                    pack.buildDeltaPack(missingOnRemote, deltaFile)
+                    val fileName = packFileName(missingOnRemote)
+                    WebDavClient.uploadFile(cfg, "$AUDIO_PACKS_DIR/$fileName", deltaFile)
+                    val deltaSize = deltaFile.length()
+                    bytesTransferred += deltaSize
+                    uploadedClips = missingOnRemote.size
+                    packs += AudioPackEntry(file = fileName, size = deltaSize, entries = missingOnRemote)
+                    manifestDirty = true
+                } finally {
+                    deltaFile.delete()
+                }
+            }
+
+            if (manifestDirty || (manifestPair == null && packs.isNotEmpty())) {
+                val manifestBytes = SyncCodec.gzip(AudioManifestCodec.encode(AudioManifest(packs = packs)))
+                WebDavClient.putBytes(cfg, AUDIO_MANIFEST_FILE, manifestBytes)
+                bytesTransferred += manifestBytes.size
+            }
+
+            when {
+                downloadedClips == 0 && uploadedClips == 0 && localEntries.isEmpty() ->
+                    "本地和远端都没有离线音频包。"
+                downloadedClips == 0 && uploadedClips == 0 ->
+                    "离线音频已一致（共 ${localEntries.size} 条 · 校验 ${formatSize(bytesTransferred)}）。"
+                else -> {
+                    val parts = buildList {
+                        if (downloadedClips > 0) add("新增下载 $downloadedClips 条")
+                        if (uploadedClips > 0) add("新增上传 $uploadedClips 条")
+                    }
+                    "音频同步完成：${parts.joinToString(" · ")}（传输 ${formatSize(bytesTransferred)}）。"
+                }
             }
         }
     }
 
-    private fun downloadAndInstallAudio(cfg: WebDavConfig, context: Context, dest: File): String {
-        val temp = File.createTempFile("webdav-audio-", ".zip", context.filesDir)
-        try {
-            val downloaded = WebDavClient.downloadToFile(cfg, AUDIO_FILE, temp)
-            require(downloaded) { "远端未找到离线音频包。" }
-            val count = ZipFile(temp).use { zip ->
-                require(zip.getEntry("cards-audio-v1") != null) { "远端音频包格式无效。" }
-                zip.entries().asSequence().count { !it.isDirectory && it.name != "cards-audio-v1" }
-            }
-            Files.move(temp.toPath(), dest.toPath(), REPLACE_EXISTING, ATOMIC_MOVE)
-            return "已下载离线音频包（$count 条录音）。"
-        } finally {
-            temp.delete()
-        }
+    private fun packFileName(entries: List<String>): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(entries.joinToString("\n").toByteArray(StandardCharsets.UTF_8))
+        val hash = digest.joinToString("") { "%02x".format(it) }.take(8)
+        return "pack-${System.currentTimeMillis()}-$hash.zip"
     }
 
     private fun formatSize(bytes: Long): String = when {
@@ -264,6 +318,8 @@ class WebDavSyncStore(context: Context) {
         const val PROGRESS_FILE = "progress.json.gz"
         const val LEGACY_LIBRARY_FILE = "library.json"
         const val AUDIO_FILE = "word-audio.zip"
+        const val AUDIO_MANIFEST_FILE = "audio-manifest.json.gz"
+        const val AUDIO_PACKS_DIR = "audio-packs"
         const val KEY_SERVER = "serverUrl"
         const val KEY_USER = "username"
         const val KEY_PASS = "password"
