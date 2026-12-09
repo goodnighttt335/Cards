@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import app.kompakt.flashcards.R
 import app.kompakt.flashcards.core.folderChain
 import app.kompakt.flashcards.core.isFolderEmpty
+import app.kompakt.flashcards.core.japaneseReading
 import app.kompakt.flashcards.core.search
 import app.kompakt.flashcards.core.toggleStar
 import app.kompakt.flashcards.data.LibraryStore
@@ -56,6 +57,9 @@ fun SearchScreen(store: LibraryStore, nav: Navigator) {
     var foldersOn by rememberSaveable { mutableStateOf(true) }
     val scope = SearchScope(fronts = fronts, backs = backs, decks = decksOn, folders = foldersOn)
     val results = remember(data, query, scope) { data.search(query, scope) }
+    var detailCardId by remember { mutableStateOf<String?>(null) }
+    val playback = rememberCardPlayback()
+    val hasPack = remember(playback) { playback.hasPack() }
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -153,7 +157,10 @@ fun SearchScreen(store: LibraryStore, nav: Navigator) {
                             CardRow(
                                 card = card,
                                 place = deckLabel(data, card.deckId),
-                                onClick = { open(Route.EditCard(card.deckId, card.id)) },
+                                onClick = {
+                                    dismissKeyboard()
+                                    detailCardId = card.id
+                                },
                                 onToggleStar = { store.update { it.toggleStar(card.id) } },
                             )
                             if (index < results.cards.lastIndex) ListDivider()
@@ -165,6 +172,24 @@ fun SearchScreen(store: LibraryStore, nav: Navigator) {
     }
 
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+
+    val detailCard = detailCardId?.let { id -> data.cards.firstOrNull { it.id == id } }
+    if (detailCard != null) {
+        CardDetailDialog(
+            card = detailCard,
+            canSpeak = hasPack || detailCard.japaneseReading() != null,
+            onSpeak = { playback.play(detailCard, detailCard.japaneseReading()) },
+            onToggleStar = { store.update { it.toggleStar(detailCard.id) } },
+            onEdit = {
+                detailCardId = null
+                open(Route.EditCard(detailCard.deckId, detailCard.id))
+            },
+            onDismiss = {
+                playback.stop()
+                detailCardId = null
+            },
+        )
+    }
 }
 
 /** Filled when that part is being searched. */

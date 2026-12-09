@@ -132,7 +132,7 @@ class Importer internal constructor(
         val incoming = FolderImport.readFiles(context, otherUris).toMutableList()
         var audioClips = 0
         for (uri in apkgUris) {
-            val res = ApkgImport.import(context, uri, audioPack)
+            val res = ApkgImport.import(context, uri, audioPack, ApkgImport.existingDeckPaths(store.data.value))
             incoming += res.files
             audioClips += res.audioClips
         }

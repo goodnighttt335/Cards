@@ -32,13 +32,13 @@ data class WebDavConfig(
 class WebDavException(message: String) : IOException(message)
 
 data class RemoteMeta(val size: Long, val etag: String?, val lastModified: String?) {
-    val version: String? get() = etag ?: lastModified
+    val version: String? get() = etag ?: lastModified?.let { "$it:$size" }
 }
 
 internal object WebDavClient {
 
     private const val CONNECT_TIMEOUT_MS = 15_000
-    private const val READ_TIMEOUT_MS = 45_000
+    private const val READ_TIMEOUT_MS = 120_000
 
     fun testConnection(config: WebDavConfig) {
         ensureFolder(config)
@@ -139,7 +139,7 @@ internal object WebDavClient {
         bytes: ByteArray,
         contentType: String = "application/gzip",
     ): String? {
-        ensureFolder(config)
+        ensureParentFolder(config, fileName)
         val conn = open(config, fileUrl(config, fileName), "PUT", contentType)
         try {
             conn.doOutput = true
@@ -158,7 +158,7 @@ internal object WebDavClient {
     }
 
     fun uploadFile(config: WebDavConfig, fileName: String, source: File) {
-        ensureFolder(config)
+        ensureParentFolder(config, fileName)
         val conn = open(config, fileUrl(config, fileName), "PUT", "application/zip")
         try {
             conn.doOutput = true
@@ -200,9 +200,15 @@ internal object WebDavClient {
         }
     }
 
-    fun ensureFolder(config: WebDavConfig) {
+    private fun ensureParentFolder(config: WebDavConfig, fileName: String) {
+        val parts = fileName.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+        val sub = if (parts.size > 1) parts.dropLast(1).joinToString("/") else ""
+        ensureFolder(config, sub)
+    }
+
+    fun ensureFolder(config: WebDavConfig, subPath: String = "") {
         val base = normalizedServer(config.serverUrl)
-        val segments = config.remoteFolder.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+        val segments = (config.remoteFolder.split('/') + subPath.split('/')).map { it.trim() }.filter { it.isNotEmpty() }
         var current = base
         for (segment in segments) {
             current = "$current$segment/"
@@ -226,6 +232,7 @@ internal object WebDavClient {
             instanceFollowRedirects = true
             requestMethod = method
             setRequestProperty("Authorization", authHeader(config))
+            setRequestProperty("Accept-Encoding", "identity")
             if (contentType != null) setRequestProperty("Content-Type", contentType)
         }
         return conn

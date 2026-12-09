@@ -51,6 +51,7 @@ fun AllCardsScreen(store: LibraryStore, deckId: String, nav: Navigator) {
     }
     val cards = remember(data) { data.cardsOf(deckId) }
     var dialog by remember { mutableStateOf<CardsDialog?>(null) }
+    var detailCardId by remember { mutableStateOf<String?>(null) }
     val playback = rememberCardPlayback()
     val hasPack = remember(playback) { playback.hasPack() }
 
@@ -68,7 +69,7 @@ fun AllCardsScreen(store: LibraryStore, deckId: String, nav: Navigator) {
                     itemsIndexed(cards, key = { _, card -> card.id }) { index, card ->
                         CardRow(
                             card = card,
-                            onClick = { nav.go(Route.EditCard(deckId, card.id)) },
+                            onClick = { detailCardId = card.id },
                             onLongClick = { dialog = CardsDialog.Actions(card) },
                             onToggleStar = { store.update { it.toggleStar(card.id) } },
                             onSpeak = if (hasPack || card.japaneseReading() != null) {
@@ -80,6 +81,24 @@ fun AllCardsScreen(store: LibraryStore, deckId: String, nav: Navigator) {
                 }
             }
         }
+    }
+
+    val detailCard = detailCardId?.let { id -> data.cards.firstOrNull { it.id == id } }
+    if (detailCard != null) {
+        CardDetailDialog(
+            card = detailCard,
+            canSpeak = hasPack || detailCard.japaneseReading() != null,
+            onSpeak = { playback.play(detailCard, detailCard.japaneseReading()) },
+            onToggleStar = { store.update { it.toggleStar(detailCard.id) } },
+            onEdit = {
+                detailCardId = null
+                nav.go(Route.EditCard(deckId, detailCard.id))
+            },
+            onDismiss = {
+                playback.stop()
+                detailCardId = null
+            },
+        )
     }
 
     when (val d = dialog) {

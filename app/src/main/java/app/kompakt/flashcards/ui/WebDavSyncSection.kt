@@ -115,7 +115,10 @@ fun WebDavSyncSection(store: LibraryStore) {
                         val res = syncStore.syncAudioPack(context)
                         message = res.fold(
                             onSuccess = { it },
-                            onFailure = { "音频同步失败：${it.message ?: it.javaClass.simpleName}" },
+                            onFailure = {
+                                android.util.Log.e("WebDavSync", "syncAudioPack failed", it)
+                                "音频同步失败：${it.message ?: it.javaClass.simpleName}"
+                            },
                         )
                         busy = false
                     }

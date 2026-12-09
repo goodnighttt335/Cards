@@ -103,7 +103,7 @@ fun SpellQuizScreen(
     val canSpeak = current != null && (hasClip || reading != null)
 
     LaunchedEffect(current?.id, roundIndex, settings.autoPlayAudio) {
-        if (current != null && settings.autoPlayAudio) {
+        if (current != null && settings.autoPlayAudio && prompt?.isJapanese == false) {
             if (playback.hasClip(current) || reading != null) {
                 playback.play(current, reading)
             }
