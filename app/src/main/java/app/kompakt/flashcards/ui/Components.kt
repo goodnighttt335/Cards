@@ -541,6 +541,7 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
+    compact: Boolean = false,
 ) {
     ButtonMMD(
         onClick = onClick,
@@ -548,6 +549,7 @@ fun PrimaryButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp),
+        contentPadding = if (compact) PaddingValues(horizontal = 10.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding,
         // Mudita's default only fades a disabled button to 75%, which barely shows on e-ink.
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.onSurface,
@@ -562,6 +564,8 @@ fun PrimaryButton(
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.surface,
+            maxLines = if (compact) 1 else Int.MAX_VALUE,
+            softWrap = !compact,
         )
     }
 }

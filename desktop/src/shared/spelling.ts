@@ -50,7 +50,13 @@ export function spellPrompt(card: Card): SpellPrompt | null {
   }
   const front = plainText(card.front).trim()
   if (ASCII_WORD.test(front)) {
-    const meaning = plainText(card.back).trim()
+    const firstBlock = plainText(card.back).trim().split(/\n\s*\n/, 2)[0] ?? ''
+    const meaning = firstBlock
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 2)
+      .join('\n')
     if (meaning) return { target: front, meaning, kanjiHint: null, isJapanese: false }
   }
   return null

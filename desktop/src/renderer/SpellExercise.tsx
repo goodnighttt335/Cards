@@ -51,7 +51,7 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
       <p className="muted spell-sub">{prompt.isJapanese ? '写出假名读音' : '拼出英文单词'}</p>
 
       <div className="spell-tools">
-        <button disabled={busy} onClick={() => { if (!correction) setHint(true); void playCard(card).catch((e) => setError(String(e))) }}>朗读</button>
+        <button disabled={busy} onClick={() => { if (!correct && !correction) setHint(true); void playCard(card).catch((e) => setError(String(e))) }}>朗读</button>
         {settings.spellShowKanjiHint && prompt.kanjiHint && (
           <button className={showHint ? 'active' : ''} disabled={busy} onClick={() => { setHint(true); setShowHint(true) }}>汉字提示</button>
         )}

@@ -123,6 +123,11 @@ describe('spelling', () => {
     expect(en?.isJapanese).toBe(false)
     expect(en?.target).toBe('hello')
     expect(isSpellCorrect(' HeLLo ', 'hello')).toBe(true)
+    const longEn = spellPrompt({
+      ...lib.cards[1],
+      back: '/ˈpɑːr.dən/ · verb\n**原谅，宽恕**\n\nto forgive someone.\n\nPardon my ignorance.',
+    })
+    expect(longEn?.meaning).toBe('/ˈpɑːr.dən/ · verb\n原谅，宽恕')
   })
 
   it('builds tiles containing the full target', () => {

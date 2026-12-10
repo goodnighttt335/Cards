@@ -62,7 +62,12 @@ fun Card.spellPrompt(): SpellPrompt? {
 
     val cleanFront = RichText.plain(front).trim()
     if (ASCII_WORD.matches(cleanFront)) {
-        val meaning = RichText.plain(back).trim()
+        val firstBlock = RichText.plain(back).trim().split(Regex("\\n\\s*\\n"), limit = 2).first()
+        val meaning = firstBlock.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .take(2)
+            .joinToString("\n")
         if (meaning.isNotEmpty()) {
             return SpellPrompt(
                 target = cleanFront,

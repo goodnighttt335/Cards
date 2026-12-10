@@ -135,7 +135,7 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
             TextMMD(if (prompt.isJapanese) "写出假名读音" else "拼出英文单词", fontSize = 13.sp, color = MutedText)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SmallChip(label = "朗读", selected = false) {
-                    if (!correction) hint = true
+                    if (!correct && !correction) hint = true
                     playback.play(card, card.japaneseReading())
                 }
                 if (settings.spellShowKanjiHint && prompt.kanjiHint != null) {
@@ -269,8 +269,8 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
                     modifier = Modifier.fillMaxWidth(),
                 )
                 correct && !hint -> {
-                    SecondaryButton("很熟", { finish(true) }, enabled = !finished, compact = true, modifier = Modifier.weight(1f))
-                    PrimaryButton("下一题（记得）", ::check, enabled = !finished, modifier = Modifier.weight(1f))
+                    SecondaryButton("很熟", { finish(true) }, enabled = !finished, compact = true, modifier = Modifier.weight(0.75f))
+                    PrimaryButton("下一题（记得）", ::check, enabled = !finished, compact = true, modifier = Modifier.weight(1.25f))
                 }
                 correct -> PrimaryButton("下一题", ::check, enabled = !finished, modifier = Modifier.fillMaxWidth())
                 else -> {
