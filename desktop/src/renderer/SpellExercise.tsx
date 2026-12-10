@@ -16,6 +16,7 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
   const [typed, setTyped] = useState('')
   const [tiles, setTiles] = useState(() => buildSpellTiles(prompt.target, []))
   const [correction, setCorrection] = useState(false)
+  const [answerVisible, setAnswerVisible] = useState(false)
   const [correct, setCorrect] = useState(false)
   const [hint, setHint] = useState(false)
   const [showHint, setShowHint] = useState(false)
@@ -33,10 +34,14 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
     }
   }
 
+  function beginInput(value: string) {
+    setTyped(value)
+    if (value.length > 0) { setAnswerVisible(false); setShowHint(false) }
+  }
   function reset() { setTyped(''); setTiles(buildSpellTiles(prompt.target, [])) }
   function wrong() {
-    onWrong(); setCorrection(true); setCorrect(false); reset()
-    setError('请照着正确答案重新拼写，之后会隔开其他词回测。')
+    onWrong(); setCorrection(true); setAnswerVisible(true); setShowHint(false); setCorrect(false); reset()
+    setError('先记住正确拼写，开始作答后答案会隐藏；纠错完成后还会延迟回测。')
   }
   async function finish(easy = false) {
     if (lock.current) return
@@ -49,7 +54,7 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
     if (correct) { void finish(); return }
     if (!isSpellCorrect(typed, prompt.target)) {
       if (!correction) wrong()
-      else setError('还没有拼对，请对照正确答案再试一次。')
+      else { setAnswerVisible(true); setError('还没有拼对，请再记一次；继续输入后答案会隐藏。') }
     } else success()
   }
 
@@ -74,7 +79,8 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
         <div className={`spell-feedback ${correction ? 'bad-box' : 'ok-box'}`} role="status">
           {correction && !correct ? (
             <>
-              <div className="spell-target">正确拼写：{prompt.target}</div>
+              <div className="spell-target">{answerVisible ? `正确拼写：${prompt.target}` : '答案已隐藏，请凭记忆拼写'}</div>
+              {!answerVisible && <button type="button" disabled={busy} onClick={() => setAnswerVisible(true)}>再看答案</button>}
               {error && <div className="muted">{error}</div>}
             </>
           ) : (
@@ -90,7 +96,7 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
             autoFocus
             disabled={correct || busy}
             value={typed}
-            onChange={(e) => setTyped(e.target.value)}
+            onChange={(e) => beginInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); check() } }}
             placeholder="输入拼写（回车检查）…"
           />
@@ -136,7 +142,7 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
           </div>
           <div className="spell-tiles">
             {tiles.map((tile, i) => (
-              <button key={i} disabled={correct || busy} onClick={() => { setTyped(typed + tile); setTiles(tiles.filter((_, at) => at !== i)) }}>
+              <button key={i} disabled={correct || busy} onClick={() => { beginInput(typed + tile); setTiles(tiles.filter((_, at) => at !== i)) }}>
                 {tile}
               </button>
             ))}

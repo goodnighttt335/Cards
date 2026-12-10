@@ -92,6 +92,7 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
     var picked by remember { mutableStateOf(listOf<Int>()) }
     val tiles = remember { buildSpellTiles(prompt.target, emptyList()) }
     var correction by remember { mutableStateOf(false) }
+    var answerVisible by remember { mutableStateOf(false) }
     var correct by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf(false) }
     var showHint by remember { mutableStateOf(false) }
@@ -104,11 +105,12 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
     var finished by remember { mutableStateOf(false) }
     var pronounced by remember { mutableStateOf(false) }
     val answer = if (useTiles) picked.joinToString("") { tiles[it] } else typed
+    fun beginInput() { answerVisible = false; showHint = false }
     fun reset() { typed = ""; picked = emptyList() }
     fun wrong() {
         if (finished) return
-        onWrong(); correction = true; correct = false; reset()
-        error = "请照着正确答案重新拼写，之后会隔开其他词回测。"
+        onWrong(); correction = true; answerVisible = true; showHint = false; correct = false; reset()
+        error = "先记住正确拼写，开始作答后答案会隐藏；纠错完成后还会延迟回测。"
     }
     fun finish(easy: Boolean = false) {
         if (finished) return
@@ -119,7 +121,10 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
         if (finished) return
         if (correct) { finish(); return }
         if (!isSpellCorrect(answer, prompt.target)) {
-            if (!correction) wrong() else error = "还没有拼对，请对照正确答案再试一次。"
+            if (!correction) wrong() else {
+                answerVisible = true
+                error = "还没有拼对，请再记一次；继续输入后答案会隐藏。"
+            }
         } else {
             correct = true
             error = ""
@@ -173,7 +178,8 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (correction && !correct) {
-                        TextMMD("正确拼写：${prompt.target}", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        TextMMD(if (answerVisible) "正确拼写：${prompt.target}" else "答案已隐藏，请凭记忆拼写", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        if (!answerVisible) SmallChip(label = "再看答案", selected = false) { answerVisible = true }
                         if (error.isNotEmpty()) TextMMD(error, fontSize = 13.sp, color = MutedText, textAlign = TextAlign.Center)
                     } else {
                         TextMMD(
@@ -238,7 +244,7 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
                     tiles.forEachIndexed { i, tile ->
                         val used = i in picked
                         OutlinedButtonMMD(
-                            onClick = { picked = picked + i },
+                            onClick = { beginInput(); picked = picked + i },
                             enabled = !correct && !finished && !used,
                             border = inkBorder(),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -251,7 +257,7 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
             } else {
                 TextFieldMMD(
                     value = typed,
-                    onValueChange = { if (!correct) typed = it },
+                    onValueChange = { if (!correct) { if (it.isNotEmpty()) beginInput(); typed = it } },
                     singleLine = true,
                     placeholder = { TextMMD("输入拼写…") },
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
