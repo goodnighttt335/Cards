@@ -1,5 +1,7 @@
 package app.kompakt.flashcards.data
 
+import java.util.Locale
+import app.kompakt.flashcards.core.RichText
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaDataSource
@@ -38,6 +40,8 @@ internal class OfflineCardPlayback(
                     when {
                         clip != null -> playClip(clip)
                         reading != null -> speech.speak(reading)
+                        Regex("^[A-Za-z][A-Za-z0-9' -]{0,29}$").matches(RichText.plain(card.front).trim()) ->
+                            speech.speak(RichText.plain(card.front).trim(), Locale.US)
                         else -> showError("该卡片没有本地录音。")
                     }
                 },

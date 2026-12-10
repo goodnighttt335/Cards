@@ -102,6 +102,7 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
         SpellInputMode.KEYBOARD -> false
     }) }
     var finished by remember { mutableStateOf(false) }
+    var pronounced by remember { mutableStateOf(false) }
     val answer = if (useTiles) picked.joinToString("") { tiles[it] } else typed
     fun reset() { typed = ""; picked = emptyList() }
     fun wrong() {
@@ -119,7 +120,14 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
         if (correct) { finish(); return }
         if (!isSpellCorrect(answer, prompt.target)) {
             if (!correction) wrong() else error = "还没有拼对，请对照正确答案再试一次。"
-        } else if (correction) finish() else correct = true
+        } else {
+            correct = true
+            error = ""
+            if (!pronounced) {
+                pronounced = true
+                playback.play(card, card.japaneseReading())
+            }
+        }
     }
     Column(Modifier.fillMaxSize()) {
         Column(
@@ -164,12 +172,12 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (correction) {
+                    if (correction && !correct) {
                         TextMMD("正确拼写：${prompt.target}", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                         if (error.isNotEmpty()) TextMMD(error, fontSize = 13.sp, color = MutedText, textAlign = TextAlign.Center)
                     } else {
                         TextMMD(
-                            text = if (hint) "✓ 提示后拼对（稍后无提示回测）" else "✓ 拼写正确",
+                            text = if (correction) "✓ 纠错完成，稍后回测" else if (hint) "✓ 提示后拼对（稍后无提示回测）" else "✓ 拼写正确",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -262,6 +270,7 @@ fun SpellExercise(card: Card, settings: AppSettings, onWrong: () -> Unit, onCorr
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when {
+                correct && correction -> PrimaryButton("稍后回测", ::check, enabled = !finished, modifier = Modifier.fillMaxWidth())
                 correction -> PrimaryButton(
                     text = "确认纠错",
                     onClick = ::check,

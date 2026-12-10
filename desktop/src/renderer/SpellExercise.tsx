@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Card } from '../shared/types'
 import { buildSpellTiles, isSpellCorrect, spellPrompt } from '../shared/spelling'
 import type { AppSettings } from '../shared/settings'
 import { RichText } from './components'
-import { playCard } from './audio'
+import { playCard, stopSpeech } from './audio'
 
 /** Shared by free practice and scheduled spelling; copying a correction is never a pass. */
 export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: {
@@ -23,6 +23,15 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
+  const pronounced = useRef(false)
+  useEffect(() => () => stopSpeech(), [])
+  function success() {
+    setCorrect(true); setError('')
+    if (!pronounced.current) {
+      pronounced.current = true
+      void playCard(card, setError).catch((e) => setError(String(e)))
+    }
+  }
 
   function reset() { setTyped(''); setTiles(buildSpellTiles(prompt.target, [])) }
   function wrong() {
@@ -41,8 +50,7 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
     if (!isSpellCorrect(typed, prompt.target)) {
       if (!correction) wrong()
       else setError('还没有拼对，请对照正确答案再试一次。')
-    } else if (correction) { void finish() }
-    else setCorrect(true)
+    } else success()
   }
 
   return (
@@ -64,13 +72,13 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
 
       {(correction || correct) && (
         <div className={`spell-feedback ${correction ? 'bad-box' : 'ok-box'}`} role="status">
-          {correction ? (
+          {correction && !correct ? (
             <>
               <div className="spell-target">正确拼写：{prompt.target}</div>
               {error && <div className="muted">{error}</div>}
             </>
           ) : (
-            <div className="ok">{hint ? '✓ 提示后拼对（稍后无提示回测）' : '✓ 拼写正确'}</div>
+            <div className="ok">{correction ? '✓ 纠错完成，稍后回测' : hint ? '✓ 提示后拼对（稍后无提示回测）' : '✓ 拼写正确'}</div>
           )}
         </div>
       )}
@@ -86,7 +94,7 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); check() } }}
             placeholder="输入拼写（回车检查）…"
           />
-          {!correction && error && <p className="error" role="status">{error}</p>}
+
         </>
       ) : (
         <>
@@ -136,11 +144,12 @@ export function SpellExercise({ card, settings, onWrong, onCorrected, onPass }: 
         </>
       )}
 
+      {error && (!correction || correct) && <p className="error" role="status">{error}</p>}
       <div className="spell-actions">
         {!correct && !correction && <button disabled={busy} onClick={wrong}>不会，看答案</button>}
-        {correct && !hint && <button disabled={busy} onClick={() => void finish(true)}>很熟</button>}
+        {correct && !correction && !hint && <button disabled={busy} onClick={() => void finish(true)}>很熟</button>}
         <button className="active" disabled={busy || (!typed && !correct)} onClick={check}>
-          {correction ? '确认纠错' : correct ? (hint ? '下一题' : '下一题（记得）') : '检查'}
+          {correct ? (correction ? '稍后回测' : hint ? '下一题' : '下一题（记得）') : correction ? '确认纠错' : '检查'}
         </button>
       </div>
     </div>
