@@ -127,7 +127,7 @@ describe('spelling', () => {
       ...lib.cards[1],
       back: '/ˈpɑːr.dən/ · verb\n**原谅，宽恕**\n\nto forgive someone.\n\nPardon my ignorance.',
     })
-    expect(longEn?.meaning).toBe('/ˈpɑːr.dən/ · verb\n原谅，宽恕')
+    expect(longEn?.meaning).toBe('原谅，宽恕')
   })
 
   it('builds tiles containing the full target', () => {

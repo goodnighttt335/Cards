@@ -1,3 +1,4 @@
+import { spellingGloss } from './cardContent'
 // Ported from Spelling.kt and JapaneseReading.kt on origin/feat/sync.
 
 import { plainText } from './richText'
@@ -37,9 +38,8 @@ export function spellPrompt(card: Card): SpellPrompt | null {
   if (reading) {
     const target = reading.replace(KANA_CLEAN, '')
     if (!target || target.length > 20) return null
-    const lines = plainText(card.back).split('\n').map((l) => l.trim()).filter(Boolean)
-    const meaningLines = lines[0] === reading ? lines.slice(1) : lines
-    const meaning = meaningLines.slice(0, 2).join('\n') || plainText(card.front).trim()
+    const meaning = spellingGloss(card.back, reading)
+    if (!meaning) return null
     const front = plainText(card.front).trim()
     return {
       target,
@@ -50,13 +50,7 @@ export function spellPrompt(card: Card): SpellPrompt | null {
   }
   const front = plainText(card.front).trim()
   if (ASCII_WORD.test(front)) {
-    const firstBlock = plainText(card.back).trim().split(/\n\s*\n/, 2)[0] ?? ''
-    const meaning = firstBlock
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .slice(0, 2)
-      .join('\n')
+    const meaning = spellingGloss(card.back)
     if (meaning) return { target: front, meaning, kanjiHint: null, isJapanese: false }
   }
   return null

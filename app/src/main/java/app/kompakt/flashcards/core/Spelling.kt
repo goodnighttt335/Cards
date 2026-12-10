@@ -43,14 +43,8 @@ fun Card.spellPrompt(): SpellPrompt? {
     if (reading != null) {
         val target = KANA_CLEAN.replace(reading, "")
         if (target.isEmpty() || target.length > 20) return null
-        val backLines = RichText.plain(back)
-            .lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .toList()
-        val firstIsReading = backLines.firstOrNull() == reading
-        val meaningLines = if (firstIsReading) backLines.drop(1) else backLines
-        val meaning = meaningLines.take(2).joinToString("\n").ifEmpty { RichText.plain(front).trim() }
+        val meaning = spellingGloss(back, reading)
+        if (meaning.isEmpty()) return null
         val kanji = RichText.plain(front).trim().takeIf { it.isNotEmpty() && it != target }
         return SpellPrompt(
             target = target,
@@ -62,12 +56,7 @@ fun Card.spellPrompt(): SpellPrompt? {
 
     val cleanFront = RichText.plain(front).trim()
     if (ASCII_WORD.matches(cleanFront)) {
-        val firstBlock = RichText.plain(back).trim().split(Regex("\\n\\s*\\n"), limit = 2).first()
-        val meaning = firstBlock.lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .take(2)
-            .joinToString("\n")
+        val meaning = spellingGloss(back)
         if (meaning.isNotEmpty()) {
             return SpellPrompt(
                 target = cleanFront,
