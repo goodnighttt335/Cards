@@ -60,7 +60,7 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
   const newRecCount = recCards.filter((c) => isNew(c.review)).length
   const goalReached = deckLimit > 0 && newRemaining === 0
   const todayDone = goalReached && dueRecCount === 0 && spellTasks === 0
-  const next = cards.length > 0 ? nextDue(lib, ids) : null
+  const next = cards.length > 0 ? nextDue(lib, ids, now) : null
   const breakdown = [
     newRecCount > 0 ? `新卡 ${newRecCount}` : '',
     dueRecCount > 0 ? `复习 ${dueRecCount}` : '',
@@ -76,7 +76,7 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
           ? `开始学习 · ${n}`
           : '暂无待学卡片'
   const taskSummary = todayDone
-    ? [`今日新学 ${studiedToday}/${deckLimit} · 到期已清`, next != null ? `${Fsrs.formatInterval(next - now)}后复习` : ''].filter(Boolean).join(' · ')
+    ? [`今日新学 ${studiedToday}/${deckLimit} · 到期已清`, next != null ? (next <= now ? '可以开始复习' : `${Fsrs.formatInterval(next - now)}后复习`) : ''].filter(Boolean).join(' · ')
     : n > 0 && goalReached
       ? [`今日新学已达标（${studiedToday}/${deckLimit}）`, breakdown ? `剩余 ${breakdown}` : ''].filter(Boolean).join(' · ')
       : n > 0 && hasStudiedToday
@@ -84,7 +84,7 @@ export function DeckScreen({ ctx, route }: ScreenProps) {
         : n > 0 && breakdown
           ? `含 ${breakdown}`
           : next != null
-            ? `${Fsrs.formatInterval(next - now)}后复习`
+            ? next <= now ? '可以开始复习' : `${Fsrs.formatInterval(next - now)}后复习`
             : ''
   const preview = studyQueueWithFilters(lib, ids, now, limit, filters, false)
 

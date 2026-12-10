@@ -97,7 +97,7 @@ export function LibraryScreen({ ctx, route }: ScreenProps) {
 
   const due = [...allIds].reduce((n, id) => n + (byDeck[id]?.due ?? 0), 0)
   const fresh = [...allIds].reduce((n, id) => n + (byDeck[id]?.new ?? 0), 0)
-  const next = nextDue(lib, allIds)
+  const next = nextDue(lib, allIds, now)
 
   return (
     <div className="page library-page">
@@ -133,7 +133,7 @@ export function LibraryScreen({ ctx, route }: ScreenProps) {
 
       <div className="hint-line">
         {due} 张到期 · {fresh} 张新卡
-        {next ? ` · 下次复习 ${Fsrs.formatInterval(Math.max(0, next - now))}` : ''}
+        {next != null ? next <= now ? ' · 可以开始复习' : ` · 下次复习 ${Fsrs.formatInterval(next - now)}后` : ''}
       </div>
 
       {!folders.length && !decks.length && <Empty>这里还是空的。点「＋ 文件夹」或「＋ 牌组」开始吧，也可以到同步页从电脑导入。</Empty>}

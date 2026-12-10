@@ -801,7 +801,7 @@ private fun Finished(
     val moreAvailable = !route.practice && moreCount > 0
     val targetTotal = route.deckIds.sumOf(dailyNewLimitFor)
     val goalReached = !route.practice && targetTotal > 0 && newRemaining == 0
-    val next = remember(data) { data.nextDue(route.deckIds) }
+    val next = remember(data, now, route.deckIds) { data.nextDue(route.deckIds, now) }
 
     val message = when {
         studied == 0 && route.practice -> "这个牌组还没有卡片。"

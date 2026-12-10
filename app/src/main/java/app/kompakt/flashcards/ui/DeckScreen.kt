@@ -170,7 +170,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                         val hasStudiedToday = todayTotal > 0 || studiedToday > 0
                         val goalReached = deckLimit > 0 && newRemaining == 0
                         val todayDone = goalReached && dueRecCount == 0 && spellTasks == 0
-                        val next = if (c.total > 0) data.nextDue(setOf(deckId)) else null
+                        val next = if (c.total > 0) data.nextDue(setOf(deckId), now) else null
                         PrimaryButton(
                             text = when {
                                 todayDone && n > 0 -> "今日已完成 ✓ · 加学 $n"
@@ -191,7 +191,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                         val statusLine = when {
                             todayDone -> buildList {
                                 add("今日新学 $studiedToday/$deckLimit · 到期已清")
-                                if (next != null) add("${Fsrs.formatInterval(next - now)}后复习")
+                                if (next != null) add(if (next <= now) "可以开始复习" else "${Fsrs.formatInterval(next - now)}后复习")
                             }.joinToString(" · ")
                             n > 0 && goalReached -> buildList {
                                 add("今日新学已达标（$studiedToday/$deckLimit）")
@@ -202,7 +202,7 @@ fun DeckScreen(store: LibraryStore, settingsStore: SettingsStore, deckId: String
                                 if (breakdown.isNotEmpty()) add("还剩 $breakdown")
                             }.joinToString(" · ")
                             n > 0 && breakdown.isNotEmpty() -> "含 $breakdown"
-                            next != null -> "${Fsrs.formatInterval(next - now)}后复习"
+                            next != null -> if (next <= now) "可以开始复习" else "${Fsrs.formatInterval(next - now)}后复习"
                             else -> null
                         }
                         if (statusLine != null) {
