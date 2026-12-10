@@ -7,7 +7,7 @@ import { ALL_FILTERS, buildStudyTasks, practiceCards, remainingNewCards, session
 import { dailyNewLimitFor } from '../../shared/settings'
 import { newCardsStudiedOn, studyDay, type Card } from '../../shared/types'
 import { continueSection, recognitionRated, spellingCorrected, spellingFailed, spellingPassed, startSession, type LearningSession, type Transition } from '../../shared/session'
-import { insertUnlockedTask } from '../../shared/learning'
+import { insertUnlockedTask, reshuffleStudyQueue } from '../../shared/learning'
 import { spellPrompt } from '../../shared/spelling'
 import { SectionSummary } from '../SectionSummary'
 import { SpellExercise } from '../SpellExercise'
@@ -43,7 +43,10 @@ export function StudyScreen({ ctx, route }: ScreenProps) {
     latest.current = next; setSession(next); setRevealed(false); setTurn((n) => n + 1)
   }
   function restart() {
-    advance({ ...session, queue: shuffle(session.queue) })
+    const nextQueue = (cardIds || practice)
+      ? shuffle(session.queue)
+      : reshuffleStudyQueue(ctx.library, session.queue, Date.now())
+    advance({ ...session, queue: nextQueue })
   }
   function applyFilters() {
     const list = practiceCards(ctx.library, ids, activeFilters, Date.now()).map((c) => ({ cardId: c.id, kind: 'recognition' as const }))

@@ -64,7 +64,8 @@ export function SettingsScreen({ ctx }: ScreenProps) {
       </Section>
 
       <Section title="学习与练习">
-        <Switch label="学习时打乱新卡顺序" checked={s.shuffle} onChange={(v) => set({ shuffle: v })} />
+        <Switch label="打乱学习顺序" checked={s.shuffle} onChange={(v) => set({ shuffle: v })} />
+        <p className="hint">先复习到期旧词再学新词；开启后在各阶段内打乱顺序，并从全部未学新词中随机抽取今日额度。</p>
         <Switch label="显示重排按钮" checked={s.showShuffleButton} onChange={(v) => set({ showShuffleButton: v })} />
         <Switch label="显示 ▷ 学习菜单" checked={s.showPlayButton} onChange={(v) => set({ showPlayButton: v })} />
         <Switch label="首页也显示 ▷ 菜单" checked={s.showPlayOnHome} onChange={(v) => set({ showPlayOnHome: v })} />

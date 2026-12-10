@@ -1,9 +1,11 @@
+import { spellPrompt } from './spelling'
 import { interleaveSpelling } from './learning'
 // Ported from Library.kt on origin/feat/sync. Platform-free library operations
 // shared by the renderer UI and unit tests.
 
 import { plainText } from './richText'
 import {
+  buildOrderedQueue,
   isDue,
   isNew,
   newCardsStudiedOn,
@@ -136,11 +138,21 @@ export function countsByDeck(lib: LibraryData, now: number): Record<string, Deck
   )
 }
 
-export function nextDue(lib: LibraryData, ids: Set<string>): number | null {
-  const due = lib.cards
-    .filter((c) => ids.has(c.deckId) && !isNew(c.review))
-    .map((c) => c.review.due)
-  return due.length ? Math.min(...due) : null
+/** Earliest actionable review across both tracks; overdue/relearning means ready now. */
+export function nextDue(lib: LibraryData, ids: Set<string>, now = Date.now()): number | null {
+  const spellingDecks = new Set(lib.decks.filter((d) => ids.has(d.id) && d.spellEnabled).map((d) => d.id))
+  let next: number | null = null
+  for (const card of lib.cards) {
+    if (!ids.has(card.deckId)) continue
+    if (!isNew(card.review)) {
+      const due = card.review.relearning ? now : card.review.due
+      next = next === null ? due : Math.min(next, due)
+    }
+    if (spellingDecks.has(card.deckId) && card.spellReview && spellPrompt(card)) {
+      next = next === null ? card.spellReview.due : Math.min(next, card.spellReview.due)
+    }
+  }
+  return next
 }
 
 export interface PracticeFilter {
@@ -176,23 +188,9 @@ export function studyQueueWithFilters(
   newLimit: number,
   filters: PracticeFilter,
   shuffle = false,
+  random: () => number = Math.random,
 ): Card[] {
-  const inScope = practiceCards(lib, ids, filters, now)
-  const due = inScope
-    .filter((c) => isDue(c, now))
-    .sort((a, b) => {
-      if (a.review.relearning !== b.review.relearning) return a.review.relearning ? -1 : 1
-      return a.review.due - b.review.due
-    })
-  const fresh = inScope.filter((c) => isNew(c.review))
-  const allowed = newLimit === 0 ? Number.MAX_SAFE_INTEGER : newLimit
-  const picked = [...due, ...fresh.slice(0, Math.max(0, allowed))]
-  if (!shuffle) return picked
-  for (let i = picked.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[picked[i], picked[j]] = [picked[j], picked[i]]
-  }
-  return picked
+  return buildOrderedQueue(practiceCards(lib, ids, filters, now), now, newLimit, shuffle, random)
 }
 
 export function isFolderEmpty(lib: LibraryData, folderId: string): boolean {
@@ -423,6 +421,14 @@ export function sessionNewLimit(lib: LibraryData, limit: number, day: number, id
   return ids ? ids.size * limit : limit
 }
 
-export function buildStudyTasks(lib: LibraryData, ids: Set<string>, now: number, newLimit: number, filters: PracticeFilter, shuffle = false) {
-  return interleaveSpelling(lib, studyQueueWithFilters(lib, ids, now, newLimit, filters, shuffle), ids, now)
+export function buildStudyTasks(
+  lib: LibraryData,
+  ids: Set<string>,
+  now: number,
+  newLimit: number,
+  filters: PracticeFilter,
+  shuffle = false,
+  random: () => number = Math.random,
+) {
+  return interleaveSpelling(lib, studyQueueWithFilters(lib, ids, now, newLimit, filters, shuffle, random), ids, now, shuffle, random)
 }

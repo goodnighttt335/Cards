@@ -110,6 +110,59 @@ export function newCardsStudiedOn(library: LibraryData, day: number, deckIds?: S
   return sum
 }
 
+/** Fisher-Yates shuffle returning a new array. */
+export function shuffleItems<T>(items: T[], random: () => number = Math.random): T[] {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/** Order due items into relearning -> overdue (>= 1 day) -> due today, shuffling only non-relearning buckets. */
+export function orderByDueBuckets<T>(
+  items: T[],
+  reviewOf: (item: T) => ReviewState,
+  now: number,
+  shuffle: boolean,
+  random: () => number = Math.random,
+): T[] {
+  const relearning: T[] = []
+  const overdue: T[] = []
+  const dueToday: T[] = []
+  for (const item of items) {
+    const r = reviewOf(item)
+    if (r.relearning) relearning.push(item)
+    else if (now - r.due >= DAY_MS) overdue.push(item)
+    else dueToday.push(item)
+  }
+  const byDue = (a: T, b: T) => reviewOf(a).due - reviewOf(b).due
+  relearning.sort(byDue)
+  overdue.sort(byDue)
+  dueToday.sort(byDue)
+  return [
+    ...relearning,
+    ...(shuffle ? shuffleItems(overdue, random) : overdue),
+    ...(shuffle ? shuffleItems(dueToday, random) : dueToday),
+  ]
+}
+
+/** Order due cards first (by urgency buckets), followed by up to newLimit new cards. */
+export function buildOrderedQueue(
+  inScope: Card[],
+  now: number,
+  newLimit: number,
+  shuffle = false,
+  random: () => number = Math.random,
+): Card[] {
+  const due = orderByDueBuckets(inScope.filter((c) => isDue(c, now)), (c) => c.review, now, shuffle, random)
+  const fresh = inScope.filter((c) => isNew(c.review))
+  const allowed = newLimit === 0 ? Number.MAX_SAFE_INTEGER : Math.max(0, newLimit)
+  const pickedNew = (shuffle ? shuffleItems(fresh, random) : fresh).slice(0, allowed)
+  return [...due, ...pickedNew]
+}
+
 /** Same signature as the Kotlin studyQueue: newLimit is the *remaining* allowance; 0 = all. */
 export function studyQueue(
   library: LibraryData,
@@ -117,22 +170,9 @@ export function studyQueue(
   now: number,
   newLimit: number,
   shuffle = false,
+  random: () => number = Math.random,
 ): Card[] {
-  const inScope = library.cards.filter((c) => deckIds.has(c.deckId))
-  const due = inScope.filter((c) => isDue(c, now))
-  due.sort((a, b) => {
-    if (a.review.relearning !== b.review.relearning) return a.review.relearning ? -1 : 1
-    return a.review.due - b.review.due
-  })
-  const newCards = inScope.filter((c) => isNew(c.review))
-  const allowed = newLimit === 0 ? Number.MAX_SAFE_INTEGER : newLimit
-  const picked = [...due, ...newCards.slice(0, Math.max(0, allowed))]
-  if (!shuffle) return picked
-  for (let i = picked.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[picked[i], picked[j]] = [picked[j], picked[i]]
-  }
-  return picked
+  return buildOrderedQueue(library.cards.filter((c) => deckIds.has(c.deckId)), now, newLimit, shuffle, random)
 }
 
 /** AGAIN re-enters the queue a short distance ahead, as in the Android app. */

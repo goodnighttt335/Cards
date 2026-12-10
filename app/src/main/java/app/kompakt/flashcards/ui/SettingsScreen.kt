@@ -202,8 +202,8 @@ fun SettingsScreen(store: LibraryStore, settingsStore: SettingsStore, nav: Navig
             item(key = "h-study") { SectionHeader("随机顺序") }
             item(key = "shuffle") {
                 SwitchRow(
-                    title = "打乱卡片顺序",
-                    subtitle = "学习牌组、文件夹或收藏时打乱卡片顺序。",
+                    title = "打乱学习顺序",
+                    subtitle = "先复习到期旧词再学新词；开启后在各阶段内打乱顺序，并从全部未学新词中随机抽取今日额度。",
                     checked = settings.shuffle,
                 ) { on -> settingsStore.update { it.copy(shuffle = on) } }
             }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import { Fsrs, Rating } from '../shared/fsrs'
 import { NEW_REVIEW, DAY_MS, emptyLibrary, type LibraryData } from '../shared/types'
-import { applyStudyResult, insertUnlockedTask } from '../shared/learning'
+import { applyStudyResult, insertUnlockedTask, reshuffleStudyQueue } from '../shared/learning'
 import { buildStudyTasks, studyQueueWithFilters, ALL_FILTERS } from '../shared/libraryOps'
 import { decodeProgress, encodeProgress, decodeCatalog, encodeCatalog, toCatalogSnapshot, toProgressSnapshot, assembleLibrary } from '../shared/codec'
 import { mergeLibraries, mergeProgress, mergeCatalog } from '../shared/merge'
@@ -55,6 +55,87 @@ describe('dual-track learning', () => {
     const lib = applyStudyResult(library(), task, Rating.GOOD, Rating.GOOD, now)
     const single = { ...lib, cards: [lib.cards[0]] }
     expect(buildStudyTasks(single, new Set(['d']), now, 1, ALL_FILTERS)).toEqual([{ cardId: '0', kind: 'spelling' }])
+  })
+  it('orders relearning, overdue, dueToday, then random-sampled new cards when shuffle is on', () => {
+    let seed = 42
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0
+      return seed / 0x100000000
+    }
+    const base: LibraryData = {
+      ...emptyLibrary(),
+      decks: [{ id: 'd', name: 'Words', folderId: null, position: 0, spellEnabled: true }],
+      cards: [
+        { id: 'today-1', deckId: 'd', front: 't1', back: '1', starred: false, review: { ...NEW_REVIEW, reps: 2, due: now - 1000, relearning: false } },
+        { id: 'today-2', deckId: 'd', front: 't2', back: '2', starred: false, review: { ...NEW_REVIEW, reps: 2, due: now - 500, relearning: false } },
+        { id: 'over-1', deckId: 'd', front: 'o1', back: '3', starred: false, review: { ...NEW_REVIEW, reps: 2, due: now - 3 * DAY_MS, relearning: false } },
+        { id: 'over-2', deckId: 'd', front: 'o2', back: '4', starred: false, review: { ...NEW_REVIEW, reps: 2, due: now - 2 * DAY_MS, relearning: false } },
+        { id: 're-2', deckId: 'd', front: 'r2', back: '5', starred: false, review: { ...NEW_REVIEW, reps: 2, due: now - 200, relearning: true } },
+        { id: 're-1', deckId: 'd', front: 'r1', back: '6', starred: false, review: { ...NEW_REVIEW, reps: 2, due: now - 400, relearning: true } },
+        ...Array.from({ length: 10 }, (_, i) => ({
+          id: `new-${i}`,
+          deckId: 'd',
+          front: `n${i}`,
+          back: `新${i}`,
+          starred: false,
+          review: { ...NEW_REVIEW },
+        })),
+      ],
+    }
+    const queued = studyQueueWithFilters(base, new Set(['d']), now, 3, ALL_FILTERS, true, rand)
+    const ids = queued.map((c) => c.id)
+    expect(ids.slice(0, 2)).toEqual(['re-1', 're-2'])
+    expect(new Set(ids.slice(2, 4))).toEqual(new Set(['over-1', 'over-2']))
+    expect(new Set(ids.slice(4, 6))).toEqual(new Set(['today-1', 'today-2']))
+    const newIds = ids.slice(6)
+    expect(newIds).toHaveLength(3)
+    expect(newIds.every((id) => id.startsWith('new-'))).toBe(true)
+    expect(newIds).not.toEqual(['new-0', 'new-1', 'new-2'])
+  })
+  it('keeps due spelling tasks before new cards even when due recognition is small', () => {
+    const base: LibraryData = {
+      ...emptyLibrary(),
+      decks: [{ id: 'd', name: 'Words', folderId: null, position: 0, spellEnabled: true }],
+      cards: [
+        { id: 's1', deckId: 'd', front: 'cat', back: '猫', starred: false, review: { ...NEW_REVIEW, reps: 1, due: now + DAY_MS }, spellReview: { ...NEW_REVIEW, reps: 1, due: now - 2000 } },
+        { id: 's2', deckId: 'd', front: 'dog', back: '狗', starred: false, review: { ...NEW_REVIEW, reps: 1, due: now + DAY_MS }, spellReview: { ...NEW_REVIEW, reps: 1, due: now - 1000 } },
+        { id: 'due-r', deckId: 'd', front: 'bird', back: '鸟', starred: false, review: { ...NEW_REVIEW, reps: 1, due: now - 1000 } },
+        { id: 'new-1', deckId: 'd', front: 'fish', back: '鱼', starred: false, review: { ...NEW_REVIEW } },
+        { id: 'new-2', deckId: 'd', front: 'frog', back: '蛙', starred: false, review: { ...NEW_REVIEW } },
+      ],
+    }
+    const tasks = buildStudyTasks(base, new Set(['d']), now, 2, ALL_FILTERS, false)
+    const firstNewIdx = tasks.findIndex((t) => t.cardId.startsWith('new-'))
+    expect(firstNewIdx).toBe(3)
+    expect(tasks.slice(0, 3).filter((t) => t.kind === 'spelling')).toHaveLength(2)
+    expect(tasks.slice(3)).toEqual([
+      { cardId: 'new-1', kind: 'recognition' },
+      { cardId: 'new-2', kind: 'recognition' },
+    ])
+  })
+  it('reshuffleStudyQueue keeps relearning first and new cards after all due reviews', () => {
+    let seed = 99
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0
+      return seed / 0x100000000
+    }
+    const base: LibraryData = {
+      ...emptyLibrary(),
+      decks: [{ id: 'd', name: 'Words', folderId: null, position: 0, spellEnabled: true }],
+      cards: [
+        { id: 're', deckId: 'd', front: 'r', back: '1', starred: false, review: { ...NEW_REVIEW, reps: 2, due: now - 100, relearning: true } },
+        { id: 'over', deckId: 'd', front: 'o', back: '2', starred: false, review: { ...NEW_REVIEW, reps: 2, due: now - 2 * DAY_MS } },
+        { id: 'today', deckId: 'd', front: 't', back: '3', starred: false, review: { ...NEW_REVIEW, reps: 2, due: now - 500 } },
+        { id: 'new-1', deckId: 'd', front: 'n1', back: '4', starred: false, review: { ...NEW_REVIEW } },
+        { id: 'new-2', deckId: 'd', front: 'n2', back: '5', starred: false, review: { ...NEW_REVIEW } },
+      ],
+    }
+    const initial = buildStudyTasks(base, new Set(['d']), now, 2, ALL_FILTERS, false)
+    const reshuffled = reshuffleStudyQueue(base, initial, now, rand)
+    expect(reshuffled[0].cardId).toBe('re')
+    expect(reshuffled[1].cardId).toBe('over')
+    expect(reshuffled[2].cardId).toBe('today')
+    expect(new Set(reshuffled.slice(3).map((t) => t.cardId))).toEqual(new Set(['new-1', 'new-2']))
   })
 })
 describe('dual-track compatibility', () => {

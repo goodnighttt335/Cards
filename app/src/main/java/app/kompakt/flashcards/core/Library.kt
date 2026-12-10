@@ -101,13 +101,38 @@ fun LibraryData.countsByDeck(now: Long): Map<String, DeckCounts> {
     return decks.associate { d -> d.id to (totals[d.id]?.let { DeckCounts(it[0], it[1], it[2]) } ?: DeckCounts()) }
 }
 
-/** Earliest upcoming review in these decks, or null if nothing is scheduled. */
-fun LibraryData.nextDue(deckIds: Set<String>): Long? =
-    cards.filter { it.deckId in deckIds && !it.review.isNew }.minOfOrNull { it.review.due }
+/** Earliest actionable review across both tracks; overdue/relearning means ready now. */
+fun LibraryData.nextDue(deckIds: Set<String>, now: Long = System.currentTimeMillis()): Long? {
+    val spellingDecks = decks.filter { it.id in deckIds && it.spellEnabled }.mapTo(hashSetOf()) { it.id }
+    return cards.asSequence().filter { it.deckId in deckIds }.flatMap { card ->
+        sequence {
+            if (!card.review.isNew) yield(if (card.review.relearning) now else card.review.due)
+            if (card.deckId in spellingDecks && card.spellReview != null && card.spellPrompt() != null) yield(card.spellReview.due)
+        }
+    }.minOrNull()
+}
 
 /**
- * The cards for a study session: everything due (most overdue first), then up to
- * [newLimit] cards never seen before, in the order they appear in their decks.
+ * Orders due items into relearning -> overdue (>= 1 day) -> due today.
+ * Relearning stays ordered by due time; when [shuffle] is true, only non-relearning buckets shuffle internally.
+ */
+internal fun <T> List<T>.orderByDueBuckets(
+    now: Long,
+    shuffle: Boolean,
+    random: kotlin.random.Random = kotlin.random.Random.Default,
+    reviewOf: (T) -> ReviewState,
+): List<T> {
+    val relearning = filter { reviewOf(it).relearning }.sortedBy { reviewOf(it).due }
+    val overdue = filter { val r = reviewOf(it); !r.relearning && now - r.due >= DAY_MS }.sortedBy { reviewOf(it).due }
+    val dueToday = filter { val r = reviewOf(it); !r.relearning && now - r.due < DAY_MS }.sortedBy { reviewOf(it).due }
+    return relearning +
+        (if (shuffle) overdue.shuffled(random) else overdue) +
+        (if (shuffle) dueToday.shuffled(random) else dueToday)
+}
+
+/**
+ * The cards for a study session: everything due (relearning -> overdue -> due today), then up to
+ * [newLimit] cards never seen before (randomly sampled from all new cards when [shuffle] is true).
  */
 fun LibraryData.studyQueue(
     deckIds: Set<String>,
@@ -118,12 +143,10 @@ fun LibraryData.studyQueue(
     filters: Set<PracticeFilter> = emptySet(),
 ): List<Card> {
     val inScope = cards.filter { it.deckId in deckIds && it.matches(filters, now) }
-    val due = inScope.filter { it.isDue(now) }
-        .sortedWith(compareBy<Card> { !it.review.relearning }.thenBy { it.review.due })
+    val due = inScope.filter { it.isDue(now) }.orderByDueBuckets(now, shuffle, random) { it.review }
     val newCards = inScope.filter { it.review.isNew }
-    if (!shuffle) return due + newCards.take(newLimit)
-    // Shuffled: a random pick of new cards, mixed in with the due ones.
-    return (due + newCards.shuffled(random).take(newLimit)).shuffled(random)
+    val pickedNew = (if (shuffle) newCards.shuffled(random) else newCards).take(newLimit.coerceAtLeast(0))
+    return due + pickedNew
 }
 
 /**

@@ -178,7 +178,7 @@ private fun runChecks() {
         check("folder not empty", !l.isFolderEmpty(a.id))
         val ids = l.decks.map { it.id }.toSet()
         val ordered = l.studyQueue(ids, 0L, 10).map { it.front }
-        val shuffled = l.studyQueue(ids, 0L, 10, shuffle = true, random = kotlin.random.Random(7)).map { it.front }
+        val shuffled = l.studyQueue(ids, 0L, 10, shuffle = true, random = kotlin.random.Random(1)).map { it.front }
         check("shuffle keeps the same cards", ordered.sorted() == shuffled.sorted() && ordered.size == 4)
         check("shuffle changes order", ordered != shuffled, shuffled)
     }

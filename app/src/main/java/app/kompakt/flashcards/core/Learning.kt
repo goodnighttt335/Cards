@@ -1,27 +1,35 @@
 package app.kompakt.flashcards.core
 
-/** Keep the original recognition selection and new-word allowance, adding only enabled spelling tracks. */
+/** Keep the original recognition selection and new-word allowance, interleaving due spelling only within due reviews. */
 fun LibraryData.studyTasks(deckIds: Set<String>, now: Long, newLimit: Int, shuffle: Boolean = false,
+    random: kotlin.random.Random = kotlin.random.Random.Default,
     filters: Set<PracticeFilter> = emptySet()): List<StudyTask> =
-    interleaveSpelling(studyQueue(deckIds, now, newLimit, shuffle, filters = filters), deckIds, now)
+    interleaveSpelling(studyQueue(deckIds, now, newLimit, shuffle, random, filters = filters), deckIds, now, shuffle, random)
 
-fun LibraryData.interleaveSpelling(recognition: List<Card>, deckIds: Set<String>, now: Long): List<StudyTask> {
+fun LibraryData.interleaveSpelling(
+    recognition: List<Card>,
+    deckIds: Set<String>,
+    now: Long,
+    shuffle: Boolean = false,
+    random: kotlin.random.Random = kotlin.random.Random.Default,
+): List<StudyTask> {
     val enabled = decks.filter { it.id in deckIds && it.spellEnabled }.mapTo(hashSetOf()) { it.id }
     val spells = cards.filter { it.deckId in enabled && it.spellReview?.due?.let { due -> due <= now } == true && it.spellPrompt() != null }
-        .sortedBy { it.spellReview!!.due }
-    var tasks = recognition.map { StudyTask(it.id) }
+        .orderByDueBuckets(now, shuffle, random) { it.spellReview!! }
+    var dueTasks = recognition.filter { !it.review.isNew }.map { StudyTask(it.id) }
+    val newTasks = recognition.filter { it.review.isNew }.map { StudyTask(it.id) }
     spells.forEachIndexed { i, c ->
         val sibling = StudyTask(c.id)
-        val hadSibling = sibling in tasks
-        tasks = tasks.filterNot { it == sibling }
-        val at = (i * 3).coerceAtMost(tasks.size)
-        tasks = tasks.take(at) + StudyTask(c.id, StudyKind.SPELLING) + tasks.drop(at)
+        val hadSibling = sibling in dueTasks
+        dueTasks = dueTasks.filterNot { it == sibling }
+        val at = (i * 3).coerceAtMost(dueTasks.size)
+        dueTasks = dueTasks.take(at) + StudyTask(c.id, StudyKind.SPELLING) + dueTasks.drop(at)
         if (hadSibling) {
-            val recognitionAt = (at + 5).coerceAtMost(tasks.size)
-            tasks = tasks.take(recognitionAt) + sibling + tasks.drop(recognitionAt)
+            val recognitionAt = (at + 5).coerceAtMost(dueTasks.size)
+            dueTasks = dueTasks.take(recognitionAt) + sibling + dueTasks.drop(recognitionAt)
         }
     }
-    return tasks
+    return dueTasks + newTasks
 }
 /** Each outcome is committed at most once by LearningSession, independently for each skill. */
 fun LibraryData.applyStudyResult(task: StudyTask, rating: Rating?, outcome: Rating, now: Long): LibraryData {
