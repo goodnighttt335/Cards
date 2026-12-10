@@ -61,14 +61,12 @@ internal class OfflineAudioPack(private val context: Context) {
                 zip.closeEntry()
                 count = writeEntries(zip, writtenNames)
                 if (count > 0 && file.isFile) {
-                    runCatching {
-                        ZipFile(file).use { existing ->
-                            for (entry in existing.entries()) {
-                                if (!wordEntry.matches(entry.name) || entry.name in writtenNames) continue
-                                zip.putNextEntry(ZipEntry(entry.name))
-                                existing.getInputStream(entry).use { it.copyTo(zip) }
-                                zip.closeEntry()
-                            }
+                    ZipFile(file).use { existing ->
+                        for (entry in existing.entries()) {
+                            if (!wordEntry.matches(entry.name) || entry.name in writtenNames) continue
+                            zip.putNextEntry(ZipEntry(entry.name))
+                            existing.getInputStream(entry).use { it.copyTo(zip) }
+                            zip.closeEntry()
                         }
                     }
                 }

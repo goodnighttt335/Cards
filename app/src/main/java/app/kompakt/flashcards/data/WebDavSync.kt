@@ -211,11 +211,16 @@ class WebDavSyncStore(context: Context) {
             val pack = OfflineAudioPack(context)
 
             var localEntries = pack.listEntries()
-            val applied = prefs.getStringSet(KEY_APPLIED_AUDIO_PACKS, emptySet()).orEmpty().toMutableSet()
+            val verifiedV2 = prefs.getBoolean(KEY_AUDIO_VERIFIED_V2, false)
+            val applied = if (verifiedV2 && localEntries.isNotEmpty()) {
+                prefs.getStringSet(KEY_APPLIED_AUDIO_PACKS, emptySet()).orEmpty().toMutableSet()
+            } else {
+                mutableSetOf()
+            }
             val manifestHead = WebDavClient.headMeta(cfg, AUDIO_MANIFEST_FILE)
             val manifestHeadVer = manifestHead?.version
-            val cachedVer = prefs.getString(KEY_AUDIO_MANIFEST_ETAG, null)
-            val cachedCount = prefs.getInt(KEY_AUDIO_LOCAL_COUNT, -1)
+            val cachedVer = if (verifiedV2) prefs.getString(KEY_AUDIO_MANIFEST_ETAG, null) else null
+            val cachedCount = if (verifiedV2) prefs.getInt(KEY_AUDIO_LOCAL_COUNT, -1) else -1
             if (manifestHeadVer != null && manifestHeadVer == cachedVer && localEntries.size == cachedCount) {
                 return@runCatching if (localEntries.isEmpty()) "本地和远端都没有离线音频包。"
                 else "离线音频已一致（共 ${localEntries.size} 条 · 0 B）。"
@@ -306,6 +311,7 @@ class WebDavSyncStore(context: Context) {
                 if (manifestVersion != null) putString(KEY_AUDIO_MANIFEST_ETAG, manifestVersion) else remove(KEY_AUDIO_MANIFEST_ETAG)
                 putInt(KEY_AUDIO_LOCAL_COUNT, localEntries.size)
                 putStringSet(KEY_APPLIED_AUDIO_PACKS, applied)
+                putBoolean(KEY_AUDIO_VERIFIED_V2, true)
             }.apply()
 
             when {
@@ -356,6 +362,7 @@ class WebDavSyncStore(context: Context) {
         const val KEY_CATALOG_ETAG = "catalogEtag"
         const val KEY_AUDIO_MANIFEST_ETAG = "audioManifestEtag"
         const val KEY_AUDIO_LOCAL_COUNT = "audioLocalCount"
+        const val KEY_AUDIO_VERIFIED_V2 = "audioVerifiedV2"
         const val KEY_APPLIED_AUDIO_PACKS = "appliedAudioPacks"
     }
 }

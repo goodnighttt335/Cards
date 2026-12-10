@@ -62,7 +62,7 @@ export async function syncAudioPack(
 
   let localEntries = pack.listEntries()
   const meta = metaStore?.get()
-  const applied = new Set(meta?.appliedAudioPacks ?? [])
+  const applied = localEntries.size > 0 ? new Set(meta?.appliedAudioPacks ?? []) : new Set<string>()
 
   const manifestHead = await headMeta(config, SYNC_FILES.audioManifest)
   const manifestHeadVersion = manifestHead ? remoteVersion(manifestHead) : null
