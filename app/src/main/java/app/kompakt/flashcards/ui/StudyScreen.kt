@@ -8,6 +8,7 @@ import app.kompakt.flashcards.core.studyTasks
 import app.kompakt.flashcards.core.spellPrompt
 import app.kompakt.flashcards.core.LearningSession
 import app.kompakt.flashcards.core.StudyTask
+import app.kompakt.flashcards.core.englishContent
 import app.kompakt.flashcards.core.RichText
 import androidx.activity.compose.BackHandler
 import android.app.Activity
@@ -734,13 +735,30 @@ private fun CardText(
         if (onSpeak != null) {
             IconAction(R.drawable.ic_volume, "朗读单词", onClick = onSpeak)
         }
-        TextMMD(
-            text = richText(card.back),
-            fontSize = backSize.backSp(),
-            lineHeight = backSize.backSp() * 1.3f,
-            textAlign = align,
-            modifier = textModifier,
-        )
+        val english = card.englishContent()
+        if (english == null) {
+            TextMMD(text = richText(card.back), fontSize = backSize.backSp(), lineHeight = backSize.backSp() * 1.3f,
+                textAlign = align, modifier = textModifier)
+        } else {
+            var expanded by remember(card.id) { mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (english.metadata.isNotEmpty()) TextMMD(richText(english.metadata), fontSize = 14.sp, color = MutedText)
+                TextMMD(richText(english.meaning), fontSize = backSize.backSp(), lineHeight = backSize.backSp() * 1.4f, fontWeight = FontWeight.Medium)
+                if (english.definitions.isNotEmpty()) {
+                    SmallChip(label = "英文释义 · ${english.definitions.size} 条", selected = expanded) { expanded = !expanded }
+                    if (expanded) english.definitions.forEachIndexed { i, line ->
+                        TextMMD("${i + 1}. ${richText(line)}", fontSize = 16.sp, lineHeight = 22.sp)
+                    }
+                }
+                if (english.examples.isNotEmpty()) {
+                    TextMMD("例句", fontSize = 14.sp, color = MutedText, fontWeight = FontWeight.Bold)
+                    english.examples.forEach { line ->
+                        TextMMD(richText(line), fontSize = 16.sp, lineHeight = 23.sp,
+                            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp))
+                    }
+                }
+            }
+        }
     }
 }
 

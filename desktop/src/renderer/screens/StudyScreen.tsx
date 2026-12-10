@@ -1,3 +1,4 @@
+import { englishContent } from '../../shared/cardContent'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ScreenProps } from '../model'
 import { BackButton, Empty, RichText } from '../components'
@@ -174,15 +175,17 @@ function CardView({
   const size = (s: string) => s === 'large' ? '28px' : s === 'small' ? '19px' : '24px'
   return (
     <div className={`study-card ${settings.leftAlignCards ? 'left' : ''}`} onClick={() => !revealed && onReveal()}>
+      <div className="study-scroll" role="region" aria-label="卡片内容" tabIndex={0}>
       <div className="card-face" style={{ fontSize: size(settings.frontSize) }}>
         <RichText text={card.front} />
         <SpeakButton card={card} className="card-speak" />
       </div>
       {revealed && (
         <div className="card-face back" style={{ fontSize: size(settings.backSize) }}>
-          <RichText text={card.back} />
+          <StudyAnswer card={card} />
         </div>
       )}
+      </div>
       {!revealed ? (
         <button className="reveal" onClick={(e) => { e.stopPropagation(); onReveal() }}>显示答案</button>
       ) : (
@@ -202,6 +205,23 @@ function CardView({
       )}
     </div>
   )
+}
+
+function StudyAnswer({ card }: { card: Card }) {
+  const content = englishContent(card)
+  if (!content) return <RichText text={card.back} />
+  return <div className="english-answer">
+    {content.metadata && <div className="english-metadata"><RichText text={content.metadata} /></div>}
+    <div className="english-meaning"><RichText text={content.meaning} /></div>
+    {content.definitions.length > 0 && <details className="english-definitions">
+      <summary>英文释义 · {content.definitions.length} 条</summary>
+      <ol>{content.definitions.map((line, i) => <li key={i}><RichText text={line} /></li>)}</ol>
+    </details>}
+    {content.examples.length > 0 && <section className="english-examples" aria-label="例句">
+      <h2>例句</h2>
+      {content.examples.map((line, i) => <p key={i} className="english-example"><RichText text={line} /></p>)}
+    </section>}
+  </div>
 }
 
 function shuffle<T>(items: T[]): T[] {

@@ -234,3 +234,35 @@ main { flex: 1; width: 100%; padding: 24px 26px 60px; }
 .card-detail-meta { margin-bottom: 14px; }
 .card-detail-front { font-size: 24px; font-weight: 700; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .card-detail-back { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 16px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Keep review actions in the viewport; only card content scrolls. Hidden study
+   routes must not constrain the editor opened above them. */
+.app:has(main > div:not([hidden]) > .study-page) { height: 100dvh; min-height: 0; overflow: hidden; }
+.app:has(main > div:not([hidden]) > .study-page) > .topbar { flex-shrink: 0; }
+.app:has(main > div:not([hidden]) > .study-page) > main { display: flex; min-height: 0; padding: 16px 26px 20px; }
+main > div:not([hidden]):has(> .study-page) { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.study-page { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
+.study-page > .page-head, .study-page > .filter-bar { flex-shrink: 0; }
+.study-card { flex: 1; min-height: 0; padding: 0; gap: 0; overflow: hidden; background: var(--raised); cursor: default; justify-content: flex-start; }
+.study-scroll { flex: 1; min-height: 0; padding: 24px 32px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.study-scroll > .card-face:first-child { font-weight: 650; }
+.study-scroll .card-face.back { margin-top: 18px; padding-top: 18px; }
+.study-card > .ratings { flex-shrink: 0; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--raised); }
+.study-card > .reveal { flex-shrink: 0; margin: 12px 18px; }
+.ratings button { align-items: center; justify-content: center; min-height: 64px; }
+.english-answer { max-width: 700px; margin: 0 auto; text-align: left; white-space: normal; font-size: .85em; line-height: 1.65; }
+.english-metadata { font-size: .8em; color: var(--muted); margin-bottom: 6px; white-space: pre-wrap; }
+.english-meaning { font-weight: 600; font-size: 1.12em; white-space: pre-wrap; }
+.english-definitions { margin-top: 18px; padding: 12px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: .85em; }
+.english-definitions summary { cursor: pointer; color: var(--muted); }
+.english-definitions ol { padding-left: 24px; margin: 12px 0 0; }
+.english-definitions li + li { margin-top: 8px; }
+.english-examples { margin-top: 18px; }
+.english-examples h2 { margin: 0 0 10px; font-size: .75em; font-weight: 600; color: var(--muted); }
+.english-example { margin: 10px 0; border-left: 3px solid var(--border); padding: 12px 16px; background: var(--surface); border-radius: 0 6px 6px 0; font-size: .9em; }
+@media (max-height: 560px) {
+  .study-page .page-head h1 { margin-top: 4px; font-size: 18px; }
+  .study-scroll { padding: 14px 24px; }
+  .study-card > .ratings { padding: 8px 12px; }
+  .ratings button { min-height: 52px; }
+}
